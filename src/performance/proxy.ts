@@ -5,12 +5,14 @@ export type ProxyDecisionInput = {
   autoProxy: boolean;
 };
 
-export function shouldAutoProxy(input: ProxyDecisionInput): boolean {
+export function shouldAutoProxy(input: ProxyDecisionInput & { codec?: string | null; decoderBudgetLow?: boolean }): boolean {
   if (!input.autoProxy) return false;
   const width = input.width ?? 0;
   const height = input.height ?? 0;
   const frameRate = input.frameRate ?? 0;
-  return Math.max(width, height) > 1920 || height > 1080 || frameRate >= 59;
+  const codec = (input.codec ?? '').toLowerCase();
+  const hevc10 = codec.includes('hevc') || codec.includes('h265') || codec.includes('hdr');
+  return Math.max(width, height) > 1920 || height > 1080 || frameRate >= 59 || hevc10 || Boolean(input.decoderBudgetLow);
 }
 
 export function proxyHeightForSetting(value: string | number | null | undefined): 540 | 720 {

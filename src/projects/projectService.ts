@@ -10,6 +10,7 @@ import {
   TrackRecord,
 } from '../domain/types';
 import { FileStore } from '../storage/fileStore';
+import { writeAtomicSnapshot } from '../storage/atomicAutosave';
 import { createEmptyTimeline } from '../timeline/engine';
 import { TimelineState } from '../domain/types';
 
@@ -340,6 +341,20 @@ export class ProjectService {
     const path = this.files.join(this.projectDir(projectId), 'autosave.dcp');
     await this.writeSnapshot(projectId, 'autosave', path);
     await this.recordVersion(projectId, 'Autosave', path);
+    try {
+      await this.db.run('UPDATE projects SET clean_shutdown = 0, last_snapshot_sha = ?, updated_at = ? WHERE id = ?', [
+        path,
+        nowIso(),
+        projectId,
+      ]);
+      await this.db.run('INSERT OR REPLACE INTO app_settings (key, value, updated_at) VALUES (?, ?, ?)', [
+        'clean_shutdown',
+        '0',
+        nowIso(),
+      ]);
+    } catch {
+      // Older databases without recovery columns still autosave the snapshot.
+    }
     return path;
   }
 
@@ -948,7 +963,12 @@ export class ProjectService {
   private async writeSnapshot(projectId: string, _label: string, path: string): Promise<string> {
     await this.files.ensureDir(this.projectDir(projectId));
     const document = await this.exportDocument(projectId);
-    await this.files.writeText(path, serializeDcp(document));
+    const body = serializeDcp(document);
+    if (path.endsWith('autosave.dcp')) {
+      await writeAtomicSnapshot(this.files, path, body, 5);
+    } else {
+      await this.files.writeText(path, body);
+    }
     return path;
   }
 

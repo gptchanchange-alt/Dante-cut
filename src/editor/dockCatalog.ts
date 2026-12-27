@@ -55,6 +55,8 @@ export const DOCK_ACTIONS: Record<DockCategoryId, DockAction[]> = {
     { id: 'retouch', label: 'Retouch', icon: 'sunny' },
     { id: 'quality', label: 'Kualitas video', icon: 'sparkles' },
     { id: 'cutout', label: 'Hapus Latar Belakang', icon: 'cut' },
+    { id: 'chroma', label: 'Chroma Key', icon: 'color-filter' },
+    { id: 'opticalFlow', label: 'Aliran optik', icon: 'aperture' },
     { id: 'opacity', label: 'Opacity', icon: 'contrast' },
     { id: 'motionBlur', label: 'Gerakan samar', icon: 'aperture' },
     { id: 'relight', label: 'Tambah cahaya', icon: 'flash' },
@@ -154,6 +156,7 @@ export const BANNED_UI_LABELS = [
   'Generator audio AI',
   'Musik merek',
   'Hak cipta',
+  'Ultra HD AI',
 ];
 
 export function dockLabels(): string[] {

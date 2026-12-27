@@ -12,7 +12,9 @@ import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
+import androidx.media3.transformer.DefaultEncoderFactory
 import androidx.media3.transformer.Transformer
+import androidx.media3.transformer.VideoEncoderSettings
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -39,7 +41,16 @@ internal object ProxyGenerator {
     val error = AtomicReference<String?>(null)
     val started = AtomicBoolean(false)
     Handler(Looper.getMainLooper()).post {
-      val transformer = Transformer.Builder(context).build()
+      val bitrate = if (height >= 720) 4_000_000 else 2_000_000
+      val encoderFactory = DefaultEncoderFactory.Builder(context)
+        .setRequestedVideoEncoderSettings(
+          VideoEncoderSettings.Builder()
+            .setBitrate(bitrate)
+            .setiFrameIntervalSeconds(0f)
+            .build()
+        )
+        .build()
+      val transformer = Transformer.Builder(context).setEncoderFactory(encoderFactory).build()
       transformer.addListener(object : Transformer.Listener {
         override fun onCompleted(composition: Composition, exportResult: ExportResult) {
           latch.countDown()

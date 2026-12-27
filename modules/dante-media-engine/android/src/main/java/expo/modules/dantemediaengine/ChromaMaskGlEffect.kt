@@ -18,6 +18,9 @@ data class ChromaMaskParams(
   val similarity: Float = 0.4f,
   val smoothness: Float = 0.1f,
   val spill: Float = 0.1f,
+  val chromaFeather: Float = 0f,
+  val choke: Float = 0f,
+  val showMatte: Boolean = false,
   val maskKind: Int = 0,
   val maskX: Float = 0.1f,
   val maskY: Float = 0.1f,
@@ -66,6 +69,9 @@ private class ChromaMaskShaderProgram(
       program.setFloatUniform("uSimilarity", params.similarity)
       program.setFloatUniform("uSmoothness", params.smoothness)
       program.setFloatUniform("uSpill", params.spill)
+      program.setFloatUniform("uChromaFeather", params.chromaFeather)
+      program.setFloatUniform("uChoke", params.choke)
+      program.setIntUniform("uShowMatte", if (params.showMatte) 1 else 0)
       program.setIntUniform("uChromaEnabled", if (params.chromaEnabled) 1 else 0)
       program.setIntUniform("uMaskKind", params.maskKind)
       program.setFloatsUniform("uMask", floatArrayOf(params.maskX, params.maskY, params.maskW, params.maskH))
@@ -106,6 +112,9 @@ private class ChromaMaskShaderProgram(
       uniform float uSimilarity;
       uniform float uSmoothness;
       uniform float uSpill;
+      uniform float uChromaFeather;
+      uniform float uChoke;
+      uniform int uShowMatte;
       uniform int uChromaEnabled;
       uniform int uMaskKind;
       uniform vec4 uMask;
@@ -113,15 +122,30 @@ private class ChromaMaskShaderProgram(
       uniform int uInvert;
       uniform float uMaskRotation;
 
+      vec2 cbcr(vec3 c) {
+        return vec2(dot(c, vec3(-0.168736, -0.331264, 0.5)), dot(c, vec3(0.5, -0.418688, -0.081312)));
+      }
+
       float chromaAlpha(vec3 pixel) {
-        float dist = distance(pixel, uKeyColor) / 1.7320508;
-        if (dist < uSimilarity) return 0.0;
-        if (dist < uSimilarity + uSmoothness) return (dist - uSimilarity) / max(uSmoothness, 0.000001);
-        return 1.0;
+        float dist = distance(cbcr(pixel), cbcr(uKeyColor));
+        float alpha = smoothstep(uSimilarity, uSimilarity + max(uSmoothness, 0.0001), dist);
+        if (uChoke > 0.0) alpha = clamp((alpha - uChoke) / max(0.0001, 1.0 - uChoke), 0.0, 1.0);
+        if (uChoke < 0.0) alpha = clamp(alpha / max(0.0001, 1.0 + uChoke), 0.0, 1.0);
+        return alpha;
       }
 
       vec3 suppressSpill(vec3 pixel) {
         float amount = clamp(uSpill, 0.0, 1.0);
+        if (uKeyColor.g >= uKeyColor.r && uKeyColor.g >= uKeyColor.b) {
+          float limit = (pixel.r + pixel.b) * 0.5;
+          pixel.g = mix(pixel.g, min(pixel.g, limit), amount);
+          return pixel;
+        }
+        if (uKeyColor.b > uKeyColor.g && uKeyColor.b >= uKeyColor.r) {
+          float limit = (pixel.r + pixel.g) * 0.5;
+          pixel.b = mix(pixel.b, min(pixel.b, limit), amount);
+          return pixel;
+        }
         return vec3(
           pixel.r - (pixel.r - (pixel.g + pixel.b) * 0.5) * amount * uKeyColor.r,
           pixel.g - (pixel.g - (pixel.r + pixel.b) * 0.5) * amount * uKeyColor.g,
@@ -173,8 +197,17 @@ private class ChromaMaskShaderProgram(
         vec3 rgb = color.rgb;
         float alpha = color.a;
         if (uChromaEnabled == 1) {
-          alpha *= chromaAlpha(rgb);
+          float keyed = chromaAlpha(rgb);
+          if (uChromaFeather > 0.0) {
+            float n = chromaAlpha(texture2D(uTexSampler, vTexSamplingCoord + vec2(0.002, 0.0)).rgb);
+            keyed = mix(keyed, n, clamp(uChromaFeather, 0.0, 1.0));
+          }
+          alpha *= keyed;
           rgb = suppressSpill(rgb);
+          if (uShowMatte == 1) {
+            gl_FragColor = vec4(vec3(alpha), 1.0);
+            return;
+          }
         }
         alpha *= maskAlpha(vTexSamplingCoord);
         gl_FragColor = vec4(rgb, alpha);

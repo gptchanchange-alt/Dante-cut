@@ -27,7 +27,7 @@ class DanteMediaEngineModule : Module() {
     Function("getEngineInfo") {
       EngineInfoRecord(
         engineName = "dante-media-engine",
-        engineVersion = "0.5.0",
+        engineVersion = "0.7.0",
         androidSdkInt = Build.VERSION.SDK_INT,
         androidRelease = Build.VERSION.RELEASE ?: "",
         manufacturer = Build.MANUFACTURER ?: "",
@@ -322,6 +322,56 @@ class DanteMediaEngineModule : Module() {
       DanteExportService.start(context, requestJson)
     }
 
+    AsyncFunction("startGifExportAsync") { requestJson: String ->
+      val path = GifExportEngine.export(context, requestJson)
+      ExportEngine.markCompleted(path)
+      ExportEngine.poll()
+    }
+
+    AsyncFunction("estimateGifSizeAsync") { requestJson: String ->
+      GifExportEngine.estimate(context, requestJson)
+    }
+
+    AsyncFunction("getEncoderSupportAsync") { mime: String, width: Int, height: Int, fps: Int ->
+      mapOf(
+        "mime" to mime,
+        "width" to width,
+        "height" to height,
+        "fps" to fps,
+        "supported" to DevicePerformanceProfile.encoderSupports(mime, width, height, fps.toDouble())
+      )
+    }
+
+    Function("getDevicePerformanceProfile") {
+      DevicePerformanceProfile.probe(context)
+    }
+
+    AsyncFunction("enqueueProxyAsync") { assetUri: String, height: Int ->
+      ProxyMediaEngine.generate(context, assetUri, "", if (height > 0) height else 540)
+    }
+
+    AsyncFunction("cancelProxyAsync") { _: String ->
+      Unit
+    }
+
+    AsyncFunction("writeAtomicTextAsync") { path: String, contents: String ->
+      AtomicFileWriter.write(path, contents)
+    }
+
+    AsyncFunction("importCubeLutAsync") { path: String ->
+      val lut = CubeLutParser.parseFile(path)
+      CubeLutRecord(
+        title = lut.title,
+        size = lut.size,
+        sampleCount = if (lut.kind == "1d") lut.size else lut.size * lut.size * lut.size,
+        valid = true
+      )
+    }
+
+    AsyncFunction("publishGifToGalleryAsync") { sourcePath: String, displayName: String ->
+      GalleryPublisher.publishGif(context, sourcePath, displayName)
+    }
+
     AsyncFunction("pollExportAsync") {
       ExportEngine.poll()
     }
@@ -376,7 +426,11 @@ class DanteMediaEngineModule : Module() {
         "DanteFrameBlendEffect",
         "MotionTracker",
         "ProxyMediaEngine",
-        "DanteExportService"
+        "DanteExportService",
+        "BlendGlEffect",
+        "GifEncoder",
+        "GlTransitionCatalog",
+        "DevicePerformanceProfile"
       )
     }
 

@@ -29,6 +29,10 @@ object DanteEffectChainFactory {
         }
       }
     }
+    val blendMode = json.optString("blendMode", "normal")
+    if (blendMode.isNotBlank() && blendMode != "normal") {
+      effects.add(BlendGlEffect(blendModeCode(blendMode), json.optDouble("opacity", 1.0).toFloat()))
+    }
     effects.add(colorGradeFromJson(json))
     val lutPath = json.optString("lutPath")
     val lutIntensity = json.optDouble("lutIntensity", 0.0).toFloat()
@@ -133,6 +137,9 @@ object DanteEffectChainFactory {
             similarity = chroma?.optDouble("similarity", 0.4)?.toFloat() ?: 0.4f,
             smoothness = chroma?.optDouble("smoothness", 0.1)?.toFloat() ?: 0.1f,
             spill = chroma?.optDouble("spill", 0.1)?.toFloat() ?: 0.1f,
+            chromaFeather = chroma?.optDouble("feather", 0.0)?.toFloat() ?: 0f,
+            choke = chroma?.optDouble("choke", 0.0)?.toFloat() ?: 0f,
+            showMatte = chroma?.optBoolean("showMatte", false) == true,
             maskKind = maskKind,
             maskX = mask?.optDouble("x", 0.1)?.toFloat() ?: 0.1f,
             maskY = mask?.optDouble("y", 0.1)?.toFloat() ?: 0.1f,

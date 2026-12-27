@@ -15,6 +15,7 @@ import { colors } from '../ui/theme';
 import { evaluateMotion } from '../motion/keyframeEngine';
 import { mediaDisplayUri } from '../ui/mediaUri';
 import { evaluateClipPreview } from './previewEvaluation';
+import { cssMixBlendMode } from '../video/blend';
 import { scaledTextSize } from '../export/textScale';
 import { clipContainsPlayhead, sequenceDurationUs } from '../timeline/engine';
 import { playheadFromSource, resolvePreviewTarget } from './previewSync';
@@ -190,7 +191,7 @@ export function PreviewStage({
           const media = item.media_asset_id ? mediaById.get(item.media_asset_id) : null;
           const overlayStudio = parseStudioJson(item.studio_json);
           if (!media?.uri) return null;
-          const blend = overlayStudio.blendMode === 'add' || overlayStudio.blendMode === 'normal' ? 'normal' : overlayStudio.blendMode;
+          const blend = cssMixBlendMode(overlayStudio.blendMode);
           return (
             <View
               key={`overlay-${item.id}`}
@@ -202,7 +203,7 @@ export function PreviewStage({
                 bottom: 0,
                 left: 0,
                 opacity: item.opacity,
-                mixBlendMode: blend,
+                mixBlendMode: blend as 'normal',
               }}
             >
               {media.kind === 'video' ? (
@@ -216,9 +217,12 @@ export function PreviewStage({
                   videoEffectsJson={JSON.stringify({
                     opacity: item.opacity,
                     blendMode: overlayStudio.blendMode,
+                    chroma: overlayStudio.chroma,
                     mask: overlayStudio.mask,
                     stabilize: overlayStudio.stabilize,
                     crop: overlayStudio.crop,
+                    lutPath: overlayStudio.lutPath,
+                    lutIntensity: overlayStudio.lutIntensity,
                   })}
                 />
               ) : (

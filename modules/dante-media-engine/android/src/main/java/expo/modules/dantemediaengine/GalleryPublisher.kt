@@ -11,6 +11,33 @@ import java.io.File
 import java.io.FileInputStream
 
 internal object GalleryPublisher {
+  fun publishGif(context: Context, sourcePath: String, displayName: String): String {
+    val source = File(sourcePath.removePrefix("file://"))
+    if (!source.exists() || source.length() <= 0L) {
+      throw IllegalStateException("Exported GIF is missing")
+    }
+    val safeName = displayName.ifBlank { "DanteCut-${System.currentTimeMillis()}.gif" }
+    val values = ContentValues().apply {
+      put(MediaStore.Images.Media.DISPLAY_NAME, safeName)
+      put(MediaStore.Images.Media.MIME_TYPE, "image/gif")
+      if (Build.VERSION.SDK_INT >= 29) {
+        put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/DanteCut")
+        put(MediaStore.Images.Media.IS_PENDING, 1)
+      }
+    }
+    val uri = context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+      ?: throw IllegalStateException("Gallery could not create Pictures/DanteCut")
+    context.contentResolver.openOutputStream(uri)?.use { output ->
+      FileInputStream(source).use { input -> input.copyTo(output) }
+    }
+    if (Build.VERSION.SDK_INT >= 29) {
+      values.clear()
+      values.put(MediaStore.Images.Media.IS_PENDING, 0)
+      context.contentResolver.update(uri, values, null, null)
+    }
+    return uri.toString()
+  }
+
   fun publishMp4(context: Context, sourcePath: String, displayName: String): String {
     val source = File(sourcePath.removePrefix("file://"))
     if (!source.exists() || source.length() <= 0L) {

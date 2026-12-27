@@ -4,6 +4,8 @@ import {
   AssetMetadata,
   AudioProcessorInfo,
   CacheStats,
+  DevicePerformanceProfile,
+  EncoderSupport,
   CodecCatalog,
   CodecLifecycle,
   DcpzPackResult,
@@ -88,6 +90,15 @@ declare class DanteMediaEngineModule extends NativeModule {
   manageCachesAsync(directoriesJson: string, maxBytes: number): Promise<CacheStats>;
   persistCrashStateAsync(path: string, payload: string): Promise<void>;
   readCrashStateAsync(path: string): Promise<string | null>;
+  startGifExportAsync(requestJson: string): Promise<ExportProgress>;
+  estimateGifSizeAsync(requestJson: string): Promise<number>;
+  getEncoderSupportAsync(mime: string, width: number, height: number, fps: number): Promise<EncoderSupport>;
+  getDevicePerformanceProfile(): DevicePerformanceProfile;
+  enqueueProxyAsync(assetUri: string, height: number): Promise<ProxyResult>;
+  cancelProxyAsync(assetUri: string): Promise<void>;
+  writeAtomicTextAsync(path: string, contents: string): Promise<void>;
+  importCubeLutAsync(safUri: string): Promise<CubeLutParseResult>;
+  publishGifToGalleryAsync(sourcePath: string, displayName: string): Promise<string>;
 }
 
 export default requireNativeModule<DanteMediaEngineModule>('DanteMediaEngine');

@@ -1,6 +1,7 @@
 export type CubeLut = {
   title: string;
   size: number;
+  kind: '3d' | '1d';
   domainMin: [number, number, number];
   domainMax: [number, number, number];
   data: Float32Array;
@@ -10,6 +11,7 @@ export function parseCubeLut(text: string): CubeLut {
   const lines = text.split(/\r?\n/).map((line) => line.trim()).filter((line) => line && !line.startsWith('#'));
   let title = 'Untitled LUT';
   let size = 0;
+  let size1d = 0;
   let domainMin: [number, number, number] = [0, 0, 0];
   let domainMax: [number, number, number] = [1, 1, 1];
   const values: number[] = [];
@@ -20,6 +22,10 @@ export function parseCubeLut(text: string): CubeLut {
     }
     if (line.startsWith('LUT_3D_SIZE')) {
       size = Number(line.split(/\s+/)[1]);
+      continue;
+    }
+    if (line.startsWith('LUT_1D_SIZE')) {
+      size1d = Number(line.split(/\s+/)[1]);
       continue;
     }
     if (line.startsWith('DOMAIN_MIN')) {
@@ -38,6 +44,15 @@ export function parseCubeLut(text: string): CubeLut {
       values.push(parts[0], parts[1], parts[2]);
     }
   }
+  if (size1d > 0 && size === 0) {
+    if (!Number.isInteger(size1d) || size1d < 2 || size1d > 65536) {
+      throw new Error('LUT_1D_SIZE must be an integer between 2 and 65536');
+    }
+    if (values.length !== size1d * 3) {
+      throw new Error(`LUT lattice is incomplete: expected ${size1d} samples, found ${values.length / 3}`);
+    }
+    return { title, size: size1d, kind: '1d', domainMin, domainMax, data: Float32Array.from(values) };
+  }
   if (!Number.isInteger(size) || size < 2 || size > 64) {
     throw new Error('LUT_3D_SIZE must be an integer between 2 and 64');
   }
@@ -45,11 +60,12 @@ export function parseCubeLut(text: string): CubeLut {
   if (values.length !== expected) {
     throw new Error(`LUT lattice is incomplete: expected ${expected / 3} samples, found ${values.length / 3}`);
   }
-  return { title, size, domainMin, domainMax, data: Float32Array.from(values) };
+  return { title, size, kind: '3d', domainMin, domainMax, data: Float32Array.from(values) };
 }
 
 export function validateCubeLut(lut: CubeLut): void {
-  if (lut.data.length !== lut.size ** 3 * 3) {
+  const expected = lut.kind === '1d' ? lut.size * 3 : lut.size ** 3 * 3;
+  if (lut.data.length !== expected) {
     throw new Error('LUT data length does not match size');
   }
   for (let i = 0; i < lut.data.length; i += 1) {
@@ -61,6 +77,9 @@ export function validateCubeLut(lut: CubeLut): void {
 
 export function sampleCubeLut(lut: CubeLut, r: number, g: number, b: number): [number, number, number] {
   validateCubeLut(lut);
+  if (lut.kind === '1d') {
+    return [sample1d(lut, r, 0), sample1d(lut, g, 1), sample1d(lut, b, 2)];
+  }
   const size = lut.size;
   const map = (value: number, min: number, max: number) => {
     const n = (value - min) / Math.max(1e-6, max - min);
@@ -125,4 +144,17 @@ function parseTriple(line: string): [number, number, number] {
 function lattice(lut: CubeLut, r: number, g: number, b: number): [number, number, number] {
   const index = ((b * lut.size + g) * lut.size + r) * 3;
   return [lut.data[index], lut.data[index + 1], lut.data[index + 2]];
+}
+
+function sample1d(lut: CubeLut, value: number, channel: 0 | 1 | 2): number {
+  const min = lut.domainMin[channel];
+  const max = lut.domainMax[channel];
+  const n = (value - min) / Math.max(1e-6, max - min);
+  const scaled = Math.min(lut.size - 1, Math.max(0, n * (lut.size - 1)));
+  const i0 = Math.floor(scaled);
+  const i1 = Math.min(lut.size - 1, i0 + 1);
+  const t = scaled - i0;
+  const a = lut.data[i0 * 3 + channel];
+  const b = lut.data[i1 * 3 + channel];
+  return a + (b - a) * t;
 }

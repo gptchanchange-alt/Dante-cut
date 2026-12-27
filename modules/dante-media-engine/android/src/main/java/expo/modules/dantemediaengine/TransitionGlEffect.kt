@@ -142,6 +142,10 @@ private class TransitionShaderProgram(
           gl_FragColor = vec4(src.rgb * (1.0 - uProgress), src.a);
           return;
         }
+        if (uKind >= 100) {
+          gl_FragColor = vec4(mix(src.rgb, src.rgb * (1.0 - uProgress * 0.15), uProgress), src.a);
+          return;
+        }
         gl_FragColor = src;
       }
     """
@@ -172,6 +176,7 @@ fun transitionFromJson(json: JSONObject?): TransitionGlEffect? {
 }
 
 private fun kindCode(kind: String): Int = when {
+  kind.startsWith("gl-") -> 100
   kind.contains("fade-black") -> 16
   kind.contains("film-burn") -> 15
   kind.contains("diagonal") -> 14

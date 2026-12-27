@@ -255,6 +255,8 @@ export function EditorWorkspace() {
       trim: 'trim',
       opacity: 'opacity',
       cutout: 'cutout',
+      chroma: 'cutout',
+      opticalFlow: 'effects',
       track: 'track',
       transition: 'transition',
       filter: 'color',

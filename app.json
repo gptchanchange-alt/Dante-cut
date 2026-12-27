@@ -2,7 +2,7 @@
   "expo": {
     "name": "Dante Cut",
     "slug": "dante-cut",
-    "version": "1.6.0",
+    "version": "1.7.0",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -27,7 +27,7 @@
     },
     "android": {
       "package": "com.dantecut.app",
-      "versionCode": 9,
+      "versionCode": 10,
       "edgeToEdgeEnabled": true,
       "adaptiveIcon": {
         "backgroundColor": "#0B0D10",
@@ -41,6 +41,7 @@
         "WRITE_EXTERNAL_STORAGE",
         "FOREGROUND_SERVICE",
         "FOREGROUND_SERVICE_DATA_SYNC",
+        "FOREGROUND_SERVICE_MEDIA_PROCESSING",
         "POST_NOTIFICATIONS",
         "WAKE_LOCK"
       ]

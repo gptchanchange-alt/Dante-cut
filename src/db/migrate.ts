@@ -1,6 +1,6 @@
 import { refreshAuditRegistry } from '../das/featureRegistry';
 import { nowIso } from '../domain/ids';
-import { MIGRATION_V1, MIGRATION_V2, MIGRATION_V3, MIGRATION_V4, REQUIRED_TABLES, SCHEMA_VERSION } from './schema';
+import { MIGRATION_V1, MIGRATION_V2, MIGRATION_V3, MIGRATION_V4, MIGRATION_V5, REQUIRED_TABLES, SCHEMA_VERSION } from './schema';
 import { SqlClient } from './sqlClient';
 
 export async function migrateDatabase(db: SqlClient): Promise<number> {
@@ -47,6 +47,14 @@ export async function migrateDatabase(db: SqlClient): Promise<number> {
       await db.run('INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)', [4, nowIso()]);
     });
     version = 4;
+  }
+
+  if (version < 5) {
+    await db.withTransaction(async () => {
+      await db.exec(MIGRATION_V5);
+      await db.run('INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)', [5, nowIso()]);
+    });
+    version = 5;
   }
 
   await db.run('UPDATE projects SET schema_version = ? WHERE schema_version < ?', [SCHEMA_VERSION, SCHEMA_VERSION]);

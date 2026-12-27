@@ -143,26 +143,77 @@ class CompressorLimiterAudioProcessor : BaseAudioProcessor() {
   @Volatile var ratio: Float = 3f
   @Volatile var ceilingDb: Float = -1f
   @Volatile var limiterEnabled: Boolean = true
+  @Volatile var attackSec: Float = 0.01f
+  @Volatile var releaseSec: Float = 0.1f
+  @Volatile var kneeDb: Float = 6f
+  @Volatile var makeupDb: Float = 0f
+  private var envelope = 0f
 
   override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
     return if (inputAudioFormat.encoding == C.ENCODING_PCM_16BIT) inputAudioFormat else AudioProcessor.AudioFormat.NOT_SET
   }
 
+  override fun onFlush() {
+    envelope = 0f
+  }
+
   override fun queueInput(inputBuffer: ByteBuffer) {
     val ceiling = (32767f * 10.0.pow((ceilingDb / 20f).toDouble())).toFloat()
+    val sampleRate = max(1, inputAudioFormat.sampleRate).toFloat()
+    val attack = kotlin.math.exp(-1.0 / max(1.0, (attackSec * sampleRate).toDouble())).toFloat()
+    val release = kotlin.math.exp(-1.0 / max(1.0, (releaseSec * sampleRate).toDouble())).toFloat()
     val output = replaceOutputBuffer(inputBuffer.remaining())
     while (inputBuffer.remaining() >= 2) {
       var sample = inputBuffer.short.toFloat()
-      val absSample = abs(sample).coerceAtLeast(1f)
-      val db = (20.0 * kotlin.math.log10(absSample / 32767.0)).toFloat()
-      if (db > thresholdDb) {
-        val compressedDb = thresholdDb + (db - thresholdDb) / max(1f, ratio)
-        sample *= 10.0.pow(((compressedDb - db) / 20f).toDouble()).toFloat()
+      val detector = abs(sample) / 32767f
+      envelope = if (detector > envelope) attack * envelope + (1 - attack) * detector else release * envelope + (1 - release) * detector
+      val envDb = (20.0 * kotlin.math.log10(max(envelope, 1e-6f).toDouble())).toFloat()
+      var gainDb = 0f
+      val halfKnee = kneeDb / 2f
+      if (envDb > thresholdDb + halfKnee) {
+        gainDb = thresholdDb + (envDb - thresholdDb) / max(1f, ratio) - envDb
+      } else if (envDb > thresholdDb - halfKnee && kneeDb > 0f) {
+        val x = envDb - thresholdDb + halfKnee
+        gainDb = ((1f / max(1f, ratio) - 1f) * x * x) / (2f * kneeDb)
       }
+      sample *= 10.0.pow(((gainDb + makeupDb) / 20f).toDouble()).toFloat()
       if (limiterEnabled) {
         sample = sample.coerceIn(-ceiling, ceiling)
       }
       output.putShort(sample.toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort())
+    }
+    output.flip()
+  }
+}
+
+class DuckingAudioProcessor : BaseAudioProcessor() {
+  @Volatile var curve: FloatArray = floatArrayOf()
+  @Volatile var stepUs: Long = 10_000
+  private var processedFrames: Long = 0
+
+  override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
+    return if (inputAudioFormat.encoding == C.ENCODING_PCM_16BIT) inputAudioFormat else AudioProcessor.AudioFormat.NOT_SET
+  }
+
+  override fun isActive(): Boolean = curve.isNotEmpty() && super.isActive()
+
+  override fun onFlush() {
+    processedFrames = 0
+  }
+
+  override fun queueInput(inputBuffer: ByteBuffer) {
+    val channels = max(1, inputAudioFormat.channelCount)
+    val sampleRate = max(1, inputAudioFormat.sampleRate)
+    val output = replaceOutputBuffer(inputBuffer.remaining())
+    while (inputBuffer.remaining() >= channels * 2) {
+      val timeUs = processedFrames * 1_000_000L / sampleRate
+      val index = if (stepUs <= 0) 0 else (timeUs / stepUs).toInt().coerceIn(0, max(0, curve.lastIndex))
+      val gain = curve.getOrElse(index) { 1f }
+      repeat(channels) {
+        val sample = inputBuffer.short.toInt()
+        output.putShort((sample * gain).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort())
+      }
+      processedFrames += 1
     }
     output.flip()
   }

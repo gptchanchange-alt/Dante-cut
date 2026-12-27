@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Alert, Image, Modal, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 
 import { useAppState } from '../app/AppState';
@@ -38,11 +38,25 @@ export function HomeScreen() {
   const [menuId, setMenuId] = useState<string | null>(null);
   const [rename, setRename] = useState('');
   const [category, setCategory] = useState<TemplateCategory | 'Semua'>('Semua');
+  const [recoverId, setRecoverId] = useState<string | null>(null);
   const menuProject = projects.find((project) => project.id === menuId) ?? null;
   const templates = useMemo(
     () => (category === 'Semua' ? OFFLINE_TEMPLATES : OFFLINE_TEMPLATES.filter((item) => item.category === category)),
     [category]
   );
+  useEffect(() => {
+    if (!session) return;
+    void (async () => {
+      const latest = projects[0];
+      if (!latest) return;
+      const autosave = session.files.join(session.files.root, 'dante-cut', 'projects', latest.id, 'autosave.dcp');
+      const dirty = (await session.settings.get('clean_shutdown', '1')) !== '1';
+      if (dirty && (await session.files.exists(autosave))) {
+        setRecoverId(latest.id);
+      }
+    })();
+  }, [session, projects]);
+
   const { width } = useWindowDimensions();
   const desktop = width > 768;
   const safe = useSafeAreaPadding();
@@ -236,6 +250,28 @@ export function HomeScreen() {
           </ScrollView>
         )}
       </View>
+
+      <Modal visible={Boolean(recoverId)} transparent animationType="fade" onRequestClose={() => setRecoverId(null)}>
+        <View style={{ flex: 1, backgroundColor: '#000000aa', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+          <View style={{ backgroundColor: colors.panel, borderRadius: 16, padding: 16, gap: 12, width: '100%' }}>
+            <Text style={{ color: colors.text, fontWeight: '800', fontSize: 16 }}>Pulihkan proyek terakhir</Text>
+            <Text style={{ color: colors.muted }}>Sesi sebelumnya berhenti sebelum ditutup. Pulihkan suntingan terakhir?</Text>
+            <Pressable
+              onPress={() => {
+                const id = recoverId;
+                setRecoverId(null);
+                if (id) void openExisting(id);
+              }}
+              style={{ backgroundColor: colors.accent, borderRadius: 12, padding: 12, alignItems: 'center' }}
+            >
+              <Text style={{ color: colors.accentText, fontWeight: '800' }}>Pulihkan</Text>
+            </Pressable>
+            <Pressable onPress={() => setRecoverId(null)} style={{ padding: 8, alignItems: 'center' }}>
+              <Text style={{ color: colors.muted }}>Nanti</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
 
       <View style={{ flexDirection: 'row', borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: '#0C1014', paddingBottom: safe.bottom, paddingTop: 8 }}>
         {([

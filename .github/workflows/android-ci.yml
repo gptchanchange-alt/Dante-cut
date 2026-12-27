@@ -63,7 +63,6 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
         with:
-          # v3 still defaults to the removed legacy "tools" package.
           packages: platform-tools
 
       - name: Install Android SDK packages
@@ -86,6 +85,12 @@ jobs:
           echo "$DANTE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/dante-cut-release.jks"
           test -s "$RUNNER_TEMP/dante-cut-release.jks"
 
+      - name: Android Gradle unit tests
+        working-directory: android
+        run: |
+          chmod +x ./gradlew
+          ./gradlew testDebugUnitTest --no-daemon
+
       - name: Build Android APK (arm64-v8a)
         working-directory: android
         env:
@@ -107,35 +112,39 @@ jobs:
         run: |
           mkdir -p dist-apk
           if [ -f android/app/build/outputs/apk/release/app-release.apk ]; then
-            cp android/app/build/outputs/apk/release/app-release.apk dist-apk/dante-cut-1.6.0-arm64-v8a.apk
+            cp android/app/build/outputs/apk/release/app-release.apk dist-apk/dante-cut-1.7.0-arm64-v8a.apk
           elif [ -f android/app/build/outputs/apk/debug/app-debug.apk ]; then
-            cp android/app/build/outputs/apk/debug/app-debug.apk dist-apk/dante-cut-1.6.0-arm64-v8a.apk
+            cp android/app/build/outputs/apk/debug/app-debug.apk dist-apk/dante-cut-1.7.0-arm64-v8a.apk
           else
             echo "No APK found in debug or release outputs" >&2
             find android/app/build/outputs/apk -type f -name "*.apk" -print || true
             exit 1
           fi
-          ls -lh dist-apk/dante-cut-1.6.0-arm64-v8a.apk
+          ls -lh dist-apk/dante-cut-1.7.0-arm64-v8a.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: dante-cut-apk
-          path: dist-apk/dante-cut-1.6.0-arm64-v8a.apk
+          path: dist-apk/dante-cut-1.7.0-arm64-v8a.apk
           if-no-files-found: error
 
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: dist-apk/dante-cut-1.6.0-arm64-v8a.apk
+          files: dist-apk/dante-cut-1.7.0-arm64-v8a.apk
           generate_release_notes: true
           fail_on_unmatched_files: true
 
   android-emulator-test:
     needs: test
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        api-level: [30, 31, 33, 34, 35]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -205,8 +214,8 @@ jobs:
       - name: Stage emulator APK
         run: |
           mkdir -p dist-apk
-          cp android/app/build/outputs/apk/debug/app-debug.apk dist-apk/dante-cut-1.6.0-x86_64.apk
-          ls -lh dist-apk/dante-cut-1.6.0-x86_64.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist-apk/dante-cut-1.7.0-x86_64.apk
+          ls -lh dist-apk/dante-cut-1.7.0-x86_64.apk
 
       - name: Free disk space for emulator image
         run: |
@@ -217,7 +226,7 @@ jobs:
       - name: Run x86_64 emulator QC
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: ${{ matrix.api-level }}
           arch: x86_64
           target: google_apis
           profile: pixel_6
@@ -225,13 +234,13 @@ jobs:
           emulator-boot-timeout: 600
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
-          script: bash scripts/android-emulator-qc.sh dist-apk/dante-cut-1.6.0-x86_64.apk android-emulator-qc
+          script: bash scripts/android-emulator-qc.sh dist-apk/dante-cut-1.7.0-x86_64.apk android-emulator-qc
 
       - name: Upload emulator QC artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: android-emulator-qc-artifacts
+          name: android-emulator-qc-api-${{ matrix.api-level }}
           path: |
             android-emulator-qc/android-home.png
             android-emulator-qc/android-editor.png
