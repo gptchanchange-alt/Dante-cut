@@ -112,7 +112,7 @@ Jobs:
    - Otherwise CI runs `./gradlew assembleDebug` so the workflow succeeds without secrets
    - The APK is uploaded as a workflow artifact
    - On `v*` tags, the workflow publishes a GitHub Release and attaches the APK
-3. **`android-emulator-test`** (runs after `android-apk` on `macos-15` Apple Silicon): boots an API 34 `arm64-v8a` `google_apis` emulator, installs the APK, launches `com.dantecut.app`, taps into the editor, and fails on `FATAL EXCEPTION` or `ANR in com.dantecut.app`. Screenshots, UI dumps, and logcat are uploaded as `android-emulator-qc-artifacts`.
+3. **`android-emulator-test`** (runs after `android-apk` on `macos-15` Apple Silicon): boots an API 34 `arm64-v8a` `google_apis` emulator, installs the APK, launches `com.dantecut.app`, taps into the editor, and fails on `FATAL EXCEPTION` or `ANR in com.dantecut.app`. Hosted macOS ARM runners cannot use HVF, so the emulator starts with `-accel off`. Screenshots, UI dumps, and logcat are uploaded as `android-emulator-qc-artifacts`.
 
 ### Optional signing secrets
 
