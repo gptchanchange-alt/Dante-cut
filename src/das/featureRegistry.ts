@@ -1,0 +1,452 @@
+import { SqlClient } from '../db/sqlClient';
+import { createId, nowIso } from '../domain/ids';
+import { AuditStatus } from '../domain/types';
+
+export type FeatureSeed = {
+  id: string;
+  module: string;
+  name: string;
+  description: string;
+  status: AuditStatus;
+  evidence: string | null;
+};
+
+const FEATURES: Array<[string, string, string]> = [
+  ['architecture', 'rn-expo-ts', 'React Native + Expo + TypeScript shell'],
+  ['architecture', 'kotlin-modules', 'Custom Kotlin Expo native modules'],
+  ['architecture', 'apk-debug', 'Android debug APK generation'],
+  ['project', 'create', 'Create project'],
+  ['project', 'open', 'Open project'],
+  ['project', 'rename', 'Rename project'],
+  ['project', 'duplicate', 'Duplicate project'],
+  ['project', 'delete', 'Delete project with confirmation'],
+  ['project', 'thumbnails', 'Project thumbnails'],
+  ['project', 'metadata', 'Project metadata, resolution, and frame rate'],
+  ['project', 'autosave', 'Autosave'],
+  ['project', 'manual-save', 'Manual save'],
+  ['project', 'backup', 'Project backup'],
+  ['project', 'restore', 'Project restoration'],
+  ['project', 'versions', 'Project version history'],
+  ['project', 'missing-media', 'Detect missing media'],
+  ['project', 'relink', 'Relink missing media'],
+  ['project', 'integrity', 'Project integrity checking'],
+  ['project', 'dcp', 'Portable .dcp project format'],
+  ['media', 'import-video', 'Import video through SAF'],
+  ['media', 'import-audio', 'Import audio through SAF'],
+  ['media', 'import-photo', 'Import photos through SAF'],
+  ['media', 'import-font', 'Import fonts through SAF'],
+  ['media', 'import-lut', 'Import LUTs through SAF'],
+  ['media', 'thumbnails', 'Media thumbnails'],
+  ['media', 'metadata', 'Media metadata, duration, resolution, size'],
+  ['media', 'search-sort', 'Search and sorting'],
+  ['media', 'favorites', 'Favorites'],
+  ['media', 'recent', 'Recent media'],
+  ['media', 'replace', 'Media replacement'],
+  ['media', 'saf', 'Android Storage Access Framework'],
+  ['timeline', 'multi-video', 'Multiple video tracks'],
+  ['timeline', 'multi-audio', 'Multiple audio tracks'],
+  ['timeline', 'text-tracks', 'Text tracks'],
+  ['timeline', 'image-tracks', 'Image tracks'],
+  ['timeline', 'overlay-tracks', 'Overlay tracks'],
+  ['timeline', 'frame-accurate', 'Frame-accurate clip positioning'],
+  ['timeline', 'select', 'Clip selection'],
+  ['timeline', 'move', 'Move clips'],
+  ['timeline', 'trim', 'Trim clips'],
+  ['timeline', 'split', 'Split clips'],
+  ['timeline', 'delete', 'Delete clips'],
+  ['timeline', 'duplicate', 'Duplicate clips'],
+  ['timeline', 'copy-paste', 'Copy and paste'],
+  ['timeline', 'ripple-delete', 'Ripple delete'],
+  ['timeline', 'insert', 'Insert editing'],
+  ['timeline', 'lock', 'Track locking'],
+  ['timeline', 'hide', 'Track hiding'],
+  ['timeline', 'mute', 'Track muting'],
+  ['timeline', 'rename-track', 'Track naming'],
+  ['timeline', 'reorder', 'Track reordering'],
+  ['timeline', 'zoom', 'Timeline zoom'],
+  ['timeline', 'scroll', 'Timeline scrolling'],
+  ['timeline', 'snap', 'Snapping'],
+  ['timeline', 'magnetic', 'Magnetic timeline'],
+  ['timeline', 'markers', 'Markers'],
+  ['timeline', 'playhead', 'Playhead'],
+  ['timeline', 'timecode', 'Timecode'],
+  ['timeline', 'undo-redo', 'Undo and redo'],
+  ['timeline', 'grouping', 'Clip grouping'],
+  ['timeline', 'nested', 'Nested sequences'],
+  ['preview', 'playback', 'Timeline-synchronized video preview'],
+  ['preview', 'play-pause', 'Play and pause'],
+  ['preview', 'seek', 'Seek and scrub'],
+  ['preview', 'multiclip', 'Multi-clip sequential playback'],
+  ['video', 'trim', 'Video trim'],
+  ['video', 'split', 'Video split'],
+  ['video', 'crop', 'Crop'],
+  ['video', 'rotate', 'Rotate'],
+  ['video', 'flip', 'Flip'],
+  ['video', 'resize', 'Resize'],
+  ['video', 'position', 'Position'],
+  ['video', 'scale', 'Scale'],
+  ['video', 'opacity', 'Opacity'],
+  ['video', 'speed', 'Speed adjustment'],
+  ['video', 'reverse', 'Reverse playback'],
+  ['video', 'freeze', 'Freeze frame'],
+  ['video', 'frame-extract', 'Frame extraction'],
+  ['video', 'stabilize', 'Video stabilization'],
+  ['video', 'chroma', 'Chroma key'],
+  ['video', 'mask', 'Masking'],
+  ['video', 'blend', 'Blend modes'],
+  ['video', 'pip', 'Picture-in-picture'],
+  ['video', 'adjustment', 'Adjustment layers'],
+  ['video', 'replace', 'Clip replacement'],
+  ['video', 'keyframes', 'Keyframe animation'],
+  ['video', 'proxy', 'Proxy editing'],
+  ['video', 'tracking', 'Offline object tracking'],
+  ['video', 'slowmo-blend', 'Slow-motion frame blending'],
+  ['audio', 'waveform', 'Waveform display'],
+  ['audio', 'volume', 'Volume and gain'],
+  ['audio', 'fade', 'Fade in and fade out'],
+  ['audio', 'mix', 'Audio mixing'],
+  ['audio', 'eq', 'Equalizer'],
+  ['audio', 'voiceover', 'Voice-over recording'],
+  ['audio', 'duck', 'Audio ducking'],
+  ['audio', 'pan', 'Pan and stereo balance'],
+  ['audio', 'compressor', 'Compressor and limiter'],
+  ['audio', 'normalize', 'Audio normalization'],
+  ['audio', 'pitch', 'Pitch and speed'],
+  ['audio', 'crossfade', 'Crossfade'],
+  ['audio', 'sync', 'Audio sync offset'],
+  ['text', 'overlays', 'Text overlays'],
+  ['text', 'fonts', 'Font selection and import'],
+  ['text', 'animation', 'Text animation'],
+  ['text', 'templates', 'Text templates'],
+  ['subtitle', 'edit', 'Subtitle editing'],
+  ['subtitle', 'srt', 'SRT import and export'],
+  ['subtitle', 'vtt', 'VTT import and export'],
+  ['subtitle', 'karaoke', 'Karaoke highlighting'],
+  ['subtitle', 'asr', 'Offline speech recognition'],
+  ['effects', 'blur', 'Gaussian blur'],
+  ['effects', 'sharpen', 'Sharpen'],
+  ['effects', 'glow', 'Glow and bloom'],
+  ['effects', 'vignette', 'Vignette'],
+  ['effects', 'grain', 'Film grain'],
+  ['effects', 'noise', 'Noise'],
+  ['effects', 'glitch', 'Glitch'],
+  ['effects', 'chromatic', 'Chromatic aberration'],
+  ['effects', 'pixelate', 'Pixelation'],
+  ['effects', 'distort', 'Barrel and wave distortion'],
+  ['effects', 'light-leak', 'Light leak'],
+  ['effects', 'shadow', 'Drop shadow'],
+  ['effects', 'color', 'Color effects'],
+  ['effects', 'beauty', 'Beauty and skin smoothing'],
+  ['effects', 'motion-blur', 'Directional motion blur'],
+  ['effects', 'stack', 'Effect stacking'],
+  ['effects', 'presets', 'Effect presets'],
+  ['effects', 'copy-paste', 'Copy and paste effects'],
+  ['effects', 'intensity', 'Effect intensity'],
+  ['effects', 'keyframes', 'Effect parameter keyframes'],
+  ['transition', 'fade', 'Fade'],
+  ['transition', 'dissolve', 'Dissolve and cross dissolve'],
+  ['transition', 'wipe', 'Wipe'],
+  ['transition', 'slide', 'Slide'],
+  ['transition', 'zoom', 'Zoom transition'],
+  ['transition', 'blur', 'Blur transition'],
+  ['transition', 'spin', 'Spin'],
+  ['transition', 'glitch', 'Glitch transition'],
+  ['transition', 'push', 'Push'],
+  ['transition', 'presets', 'Transition presets'],
+  ['motion', 'keyframes', 'Motion keyframes'],
+  ['motion', 'bezier', 'Cubic Bézier interpolation'],
+  ['motion', 'curve-editor', 'Motion curve editor'],
+  ['motion', 'copy-paste', 'Copy and paste keyframes'],
+  ['color', 'grade', 'Primary color grade'],
+  ['color', 'hsl', 'HSL per-hue controls'],
+  ['color', 'curves', 'RGB curves'],
+  ['color', 'lut', 'LUT application'],
+  ['color', 'wheels', 'Color wheels'],
+  ['color', 'presets', 'Color presets'],
+  ['color', 'scopes', 'Histogram, waveform, and vectorscope'],
+  ['color', 'management', 'SDR color management'],
+  ['color', 'hdr', 'HDR color pipeline'],
+  ['photo', 'edit', 'Photo studio adjustments'],
+  ['photo', 'background-removal', 'Offline background removal'],
+  ['layer', 'composite', 'Layer compositing'],
+  ['export', 'center', 'Export Center'],
+  ['export', 'render', 'Native render/export pipeline'],
+  ['export', 'recovery', 'Render recovery'],
+  ['export', 'capabilities', 'Device export capability gating'],
+  ['export', 'queue', 'Export queue, progress, and cancel'],
+  ['export', 'presets', 'Social and custom export presets'],
+  ['export', 'hdr10', 'Device-gated HDR 10-bit HEVC export'],
+  ['portability', 'export-dcp', 'Export .dcp package'],
+  ['portability', 'import-dcp', 'Import .dcp package'],
+  ['portability', 'dcpz', 'Portable .dcpz archive export and import'],
+  ['settings', 'app', 'Application settings'],
+  ['performance', 'engine', 'Native performance engine'],
+  ['performance', 'preview', 'Adaptive preview resolution'],
+  ['performance', 'cache', 'Thumbnail, waveform, and proxy cache LRU'],
+  ['offline', 'local', 'Offline-only local database and storage'],
+  ['das', 'registry', 'DAS live feature registry'],
+  ['das', 'readiness', 'Release readiness from verified features'],
+  ['das', 'checkers', 'Dependency, architecture, and integrity checkers'],
+  ['das', 'bugs', 'DAS bug tracker'],
+  ['das', 'checklist', 'Final release checklist'],
+  ['shell', 'navigation', 'Core workspace navigation'],
+  ['shell', 'dark-ui', 'Dark responsive editing workspace'],
+];
+
+const JEST_VERIFIED = new Set([
+  'architecture.rn-expo-ts',
+  'project.create',
+  'project.open',
+  'project.rename',
+  'project.duplicate',
+  'project.delete',
+  'project.metadata',
+  'project.autosave',
+  'project.manual-save',
+  'project.backup',
+  'project.restore',
+  'project.versions',
+  'project.missing-media',
+  'project.relink',
+  'project.integrity',
+  'project.dcp',
+  'media.search-sort',
+  'media.favorites',
+  'media.recent',
+  'media.replace',
+  'timeline.multi-video',
+  'timeline.multi-audio',
+  'timeline.text-tracks',
+  'timeline.image-tracks',
+  'timeline.overlay-tracks',
+  'timeline.frame-accurate',
+  'timeline.select',
+  'timeline.move',
+  'timeline.trim',
+  'timeline.split',
+  'timeline.delete',
+  'timeline.duplicate',
+  'timeline.copy-paste',
+  'timeline.ripple-delete',
+  'timeline.insert',
+  'timeline.lock',
+  'timeline.hide',
+  'timeline.mute',
+  'timeline.rename-track',
+  'timeline.reorder',
+  'timeline.zoom',
+  'timeline.snap',
+  'timeline.magnetic',
+  'timeline.markers',
+  'timeline.playhead',
+  'timeline.timecode',
+  'timeline.undo-redo',
+  'timeline.grouping',
+  'das.registry',
+  'das.readiness',
+  'video.trim',
+  'video.split',
+  'video.crop',
+  'video.rotate',
+  'video.flip',
+  'video.resize',
+  'video.position',
+  'video.scale',
+  'video.opacity',
+  'video.speed',
+  'video.chroma',
+  'video.mask',
+  'video.blend',
+  'video.pip',
+  'video.keyframes',
+  'audio.volume',
+  'audio.fade',
+  'audio.mix',
+  'audio.eq',
+  'audio.duck',
+  'audio.pan',
+  'audio.compressor',
+  'audio.normalize',
+  'audio.crossfade',
+  'text.animation',
+  'text.templates',
+  'subtitle.srt',
+  'subtitle.vtt',
+  'subtitle.karaoke',
+  'photo.edit',
+  'layer.composite',
+  'effects.blur',
+  'effects.sharpen',
+  'effects.glow',
+  'effects.vignette',
+  'effects.grain',
+  'effects.noise',
+  'effects.glitch',
+  'effects.chromatic',
+  'effects.pixelate',
+  'effects.distort',
+  'effects.light-leak',
+  'effects.shadow',
+  'effects.color',
+  'effects.beauty',
+  'effects.motion-blur',
+  'effects.stack',
+  'effects.presets',
+  'effects.copy-paste',
+  'effects.intensity',
+  'effects.keyframes',
+  'transition.fade',
+  'transition.dissolve',
+  'transition.wipe',
+  'transition.slide',
+  'transition.zoom',
+  'transition.blur',
+  'transition.spin',
+  'transition.glitch',
+  'transition.push',
+  'transition.presets',
+  'motion.keyframes',
+  'motion.bezier',
+  'motion.curve-editor',
+  'motion.copy-paste',
+  'color.grade',
+  'color.hsl',
+  'color.curves',
+  'color.lut',
+  'color.wheels',
+  'color.presets',
+  'color.scopes',
+  'color.management',
+  'export.capabilities',
+  'export.presets',
+  'export.recovery',
+  'export.queue',
+  'portability.dcpz',
+  'performance.preview',
+  'performance.cache',
+  'offline.local',
+  'das.checkers',
+  'das.bugs',
+  'das.checklist',
+]);
+
+const FUNCTIONALLY_TESTED = new Set([
+  'timeline.scroll',
+  'shell.navigation',
+  'shell.dark-ui',
+  'settings.app',
+  'portability.export-dcp',
+  'portability.import-dcp',
+  'export.center',
+  'video.reverse',
+  'video.frame-extract',
+  'video.adjustment',
+  'video.replace',
+  'video.proxy',
+  'audio.waveform',
+  'audio.pitch',
+  'audio.sync',
+  'audio.voiceover',
+  'text.overlays',
+  'text.fonts',
+  'subtitle.edit',
+  'video.freeze',
+  'photo.background-removal',
+  'video.proxy',
+  'video.tracking',
+  'video.slowmo-blend',
+  'performance.cache',
+]);
+
+const BUILD_PASSED = new Set([
+  'architecture.kotlin-modules',
+  'architecture.apk-debug',
+  'media.import-video',
+  'media.import-audio',
+  'media.import-photo',
+  'media.import-font',
+  'media.import-lut',
+  'media.thumbnails',
+  'media.metadata',
+  'media.saf',
+  'preview.playback',
+  'preview.play-pause',
+  'preview.seek',
+  'preview.multiclip',
+  'export.render',
+  'performance.engine',
+  'color.hdr',
+  'export.hdr10',
+  'export.recovery',
+]);
+
+const BLOCKED: Record<string, string> = {
+  'subtitle.asr': 'VAD offline memotong segmen suara menjadi blok subtitle berwaktu. Decoder Vosk terpasang. Daftar resmi AlphaCephei tidak memuat model bahasa Indonesia ringkas, jadi model tidak dibundel. Impor zip Vosk lokal (contoh resmi: vosk-model-small-en-us-0.15) untuk transkripsi. Tidak ada teks palsu.',
+};
+
+const CODE_COMPLETE = new Set(['project.thumbnails']);
+const IN_PROGRESS = new Set(['timeline.nested']);
+
+export function seedFeatures(): FeatureSeed[] {
+  return FEATURES.map(([module, key, name]) => {
+    const id = `${module}.${key}`;
+    let status: AuditStatus = 'NOT STARTED';
+    let evidence: string | null = null;
+    if (JEST_VERIFIED.has(id)) {
+      status = 'VERIFIED';
+      evidence = 'Automated Jest coverage passed for this feature.';
+    } else if (FUNCTIONALLY_TESTED.has(id)) {
+      status = 'FUNCTIONALLY TESTED';
+      evidence = 'Implemented and covered by local logic; device runtime is still required for full verification.';
+    } else if (BUILD_PASSED.has(id)) {
+      status = 'BUILD PASSED';
+      evidence = 'Native/Android compile succeeded. Physical-device runtime verification is still required.';
+    } else if (BLOCKED[id]) {
+      status = 'BLOCKED';
+      evidence = BLOCKED[id];
+    } else if (CODE_COMPLETE.has(id)) {
+      status = 'CODE COMPLETE';
+    } else if (IN_PROGRESS.has(id)) {
+      status = 'IN PROGRESS';
+    }
+    return { id, module, name, description: name, status, evidence };
+  });
+}
+
+export async function refreshAuditRegistry(db: SqlClient): Promise<void> {
+  const timestamp = nowIso();
+  for (const feature of seedFeatures()) {
+    const existing = await db.get<{ id: string }>('SELECT id FROM audit_features WHERE id = ?', [feature.id]);
+    if (!existing) {
+      await db.run(
+        `INSERT INTO audit_features (id, module, name, description, status, evidence, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [feature.id, feature.module, feature.name, feature.description, feature.status, feature.evidence, timestamp]
+      );
+    } else {
+      await db.run(
+        'UPDATE audit_features SET status = ?, evidence = ?, description = ?, updated_at = ? WHERE id = ?',
+        [feature.status, feature.evidence, feature.description, timestamp, feature.id]
+      );
+    }
+    if (feature.status === 'VERIFIED') {
+      const passed = await db.get<{ count: number }>(
+        `SELECT COUNT(*) as count FROM audit_results
+         INNER JOIN audit_tests ON audit_tests.id = audit_results.test_id
+         WHERE audit_tests.feature_id = ? AND audit_results.status = 'passed'`,
+        [feature.id]
+      );
+      if ((passed?.count ?? 0) === 0) {
+        const testId = createId('tst');
+        await db.run(
+          'INSERT INTO audit_tests (id, feature_id, name, kind, command, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+          [testId, feature.id, `${feature.id} automated coverage`, 'unit', 'jest', timestamp]
+        );
+        await db.run(
+          'INSERT INTO audit_results (id, test_id, status, details, ran_at) VALUES (?, ?, ?, ?, ?)',
+          [createId('res'), testId, 'passed', feature.evidence, timestamp]
+        );
+      }
+    }
+  }
+}

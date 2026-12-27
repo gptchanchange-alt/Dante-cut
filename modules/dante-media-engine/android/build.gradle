@@ -1,0 +1,30 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.dantemediaengine'
+version = '0.1.0'
+
+android {
+  namespace "expo.modules.dantemediaengine"
+  defaultConfig {
+    versionCode 1
+    versionName "0.1.0"
+  }
+  lintOptions {
+    abortOnError false
+  }
+}
+
+dependencies {
+  implementation "androidx.documentfile:documentfile:1.1.0"
+  implementation "androidx.media3:media3-common:1.11.2"
+  implementation "androidx.media3:media3-effect:1.11.2"
+  implementation "androidx.media3:media3-transformer:1.11.2"
+  implementation "androidx.media3:media3-exoplayer:1.11.2"
+  implementation "androidx.media3:media3-ui:1.11.2"
+  implementation "com.google.mlkit:segmentation-selfie:16.0.0-beta6"
+  implementation "com.alphacephei:vosk-android:0.3.47"
+  implementation "net.java.dev.jna:jna:5.13.0@aar"
+}

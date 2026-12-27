@@ -1,0 +1,61 @@
+{
+  "expo": {
+    "name": "Dante Cut",
+    "slug": "dante-cut",
+    "version": "1.5.1",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "scheme": "dantecut",
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./assets/icon.png"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.dantecut.app"
+    },
+    "androidStatusBar": {
+      "backgroundColor": "#0B0F14",
+      "barStyle": "light-content",
+      "translucent": true
+    },
+    "androidNavigationBar": {
+      "backgroundColor": "#0B0F14",
+      "barStyle": "light-content"
+    },
+    "android": {
+      "package": "com.dantecut.app",
+      "versionCode": 8,
+      "edgeToEdgeEnabled": true,
+      "adaptiveIcon": {
+        "backgroundColor": "#0B0D10",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "RECORD_AUDIO",
+        "WRITE_EXTERNAL_STORAGE",
+        "FOREGROUND_SERVICE",
+        "FOREGROUND_SERVICE_DATA_SYNC",
+        "POST_NOTIFICATIONS",
+        "WAKE_LOCK"
+      ]
+    },
+    "plugins": [
+      "expo-sqlite",
+      "./plugins/withBundleInDebug",
+      "./plugins/withStandaloneRelease",
+      "./plugins/withDanteSplash",
+      "./plugins/withDanteSystemBars",
+      "expo-font"
+    ],
+    "extra": {
+      "phase": 13,
+      "offlineFirst": true
+    }
+  }
+}
