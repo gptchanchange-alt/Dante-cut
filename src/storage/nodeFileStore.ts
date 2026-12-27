@@ -13,6 +13,11 @@ export class NodeFileStore implements FileStore {
     await fs.writeFile(filePath, contents, 'utf8');
   }
 
+  async writeBytes(filePath: string, bytes: Uint8Array): Promise<void> {
+    await this.ensureDir(path.dirname(filePath));
+    await fs.writeFile(filePath, bytes);
+  }
+
   async readText(filePath: string): Promise<string> {
     return fs.readFile(filePath, 'utf8');
   }

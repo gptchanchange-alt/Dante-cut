@@ -32,6 +32,7 @@ export type ExportPipelineInput = {
   subtitles: SubtitleRecord[];
   keyframes?: KeyframeRecord[];
   transitions?: TransitionRecord[];
+  drawingJson?: string;
   selection: ExportSelection & { videoBitrate: number; audioBitrate: number };
   capabilities: DeviceExportCapabilities;
   availableBytes: number;
@@ -65,6 +66,7 @@ export async function prepareExportJob(input: ExportPipelineInput): Promise<{
     subtitles: input.subtitles,
     keyframes: input.keyframes,
     transitions: input.transitions,
+    drawingJson: input.drawingJson,
     selection: input.selection,
     outputPath: input.outputPath,
     colorProfile: input.selection.colorProfile ?? 'sdr',

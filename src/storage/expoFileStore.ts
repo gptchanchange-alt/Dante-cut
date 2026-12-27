@@ -24,6 +24,14 @@ export class ExpoFileStore implements FileStore {
     file.write(contents);
   }
 
+  async writeBytes(filePath: string, bytes: Uint8Array): Promise<void> {
+    const file = new File(filePath);
+    if (!file.exists) {
+      file.create({ intermediates: true, overwrite: true });
+    }
+    file.write(bytes);
+  }
+
   async readText(filePath: string): Promise<string> {
     return new File(filePath).text();
   }

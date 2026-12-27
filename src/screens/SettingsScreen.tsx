@@ -22,7 +22,7 @@ const CACHE = [
   { label: '1 GB', value: String(1000 * 1000 * 1000) },
 ];
 
-export function SettingsScreen() {
+export function SettingsScreen({ embedded = false }: { embedded?: boolean }) {
   const { session, setRoute, refreshProjects, openProject, run } = useAppState();
   const [autosave, setAutosave] = useState('15000');
   const [cacheLimit, setCacheLimit] = useState(String(256 * 1024 * 1024));
@@ -65,12 +65,14 @@ export function SettingsScreen() {
   }, [session]);
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: safe.top + 8, alignItems: desktop ? 'center' : 'stretch' }}>
+    <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: embedded ? 0 : safe.top + 8, alignItems: desktop ? 'center' : 'stretch' }}>
       <View style={{ flex: 1, width: '100%', maxWidth: desktop ? 760 : undefined }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, marginBottom: 12, gap: 10 }}>
-        <Pressable onPress={() => setRoute('home')}>
-          <AppIcon name="arrow-back" size={22} color={colors.text} />
-        </Pressable>
+        {embedded ? null : (
+          <Pressable onPress={() => setRoute('home')}>
+            <AppIcon name="arrow-back" size={22} color={colors.text} />
+          </Pressable>
+        )}
         <Text style={{ color: colors.text, fontWeight: '800', fontSize: 22 }}>Pengaturan</Text>
       </View>
       <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32 + safe.bottom, gap: 16 }}>

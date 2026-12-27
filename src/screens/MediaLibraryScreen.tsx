@@ -37,11 +37,10 @@ export function MediaLibraryScreen() {
   if (!session) return null;
 
   return (
-    <ScrollView contentContainerStyle={{ gap: 12, paddingTop: safe.top + 8, paddingBottom: 32 + safe.bottom }}>
-      <Title icon="images">Media Library</Title>
+    <ScrollView contentContainerStyle={{ gap: 12, paddingTop: 8, paddingBottom: 16 }}>
+      <Title icon="images">Pustaka</Title>
       <Subtitle>
-        Imports keep the original Storage Access Framework URI. Dante Cut never copies over or deletes
-        user files.
+        Impor memakai URI Storage Access Framework asli. Dante Cut tidak menimpa atau menghapus berkas pengguna.
       </Subtitle>
       <Row>
         {KINDS.map((item) => (

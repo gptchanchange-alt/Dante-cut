@@ -75,6 +75,7 @@ export type Media3ExportRequest = {
   videoTracks: ExportTrackPayload[];
   audioTracks: ExportTrackPayload[];
   overlays: ExportOverlayPayload[];
+  drawingJson?: string;
   transitions: Array<{
     fromClipId: string;
     toClipId: string;
@@ -96,6 +97,7 @@ export function buildMedia3ExportRequest(input: {
   subtitles: SubtitleRecord[];
   keyframes?: KeyframeRecord[];
   transitions?: TransitionRecord[];
+  drawingJson?: string;
   selection: ExportSelection & { videoBitrate: number; audioBitrate: number };
   outputPath: string;
   colorProfile?: 'sdr' | 'hdr10';
@@ -124,6 +126,7 @@ export function buildMedia3ExportRequest(input: {
     videoBitrate: input.selection.videoBitrate,
     audioBitrate: input.selection.audioBitrate,
     container: input.selection.container,
+    drawingJson: input.drawingJson,
     videoClips: videoTrackPayloads.flatMap((track) => track.clips),
     audioClips: audioTrackPayloads.flatMap((track) => track.clips),
     videoTracks: videoTrackPayloads,
@@ -140,6 +143,7 @@ export function buildMedia3ExportRequest(input: {
           y: layer.y,
           color: layer.color,
           fontSize: layer.font_size,
+          scale: layer.scale,
           fontFamily: layer.font_family,
           animationIn: layer.animation_in,
           animationOut: layer.animation_out,

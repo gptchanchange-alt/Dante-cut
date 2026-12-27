@@ -1192,6 +1192,8 @@ export function ToolSheet({
               ['16:9', () => void run(async () => { await session.projects.updateProjectSettings(currentProject.id, { width: 1920, height: 1080 }); await refreshCurrentProject(); onApplied(); })],
               ['9:16', () => void run(async () => { await session.projects.updateProjectSettings(currentProject.id, { width: 1080, height: 1920 }); await refreshCurrentProject(); onApplied(); })],
               ['1:1', () => void run(async () => { await session.projects.updateProjectSettings(currentProject.id, { width: 1080, height: 1080 }); await refreshCurrentProject(); onApplied(); })],
+              ['4:3', () => void run(async () => { await session.projects.updateProjectSettings(currentProject.id, projectSizeForAspect('4:3')); await refreshCurrentProject(); onApplied(); })],
+              ['3:4', () => void run(async () => { await session.projects.updateProjectSettings(currentProject.id, projectSizeForAspect('3:4')); await refreshCurrentProject(); onApplied(); })],
               ['4:5', () => void run(async () => { await session.projects.updateProjectSettings(currentProject.id, { width: 1080, height: 1350 }); await refreshCurrentProject(); onApplied(); })],
               ['21:9', () => void run(async () => { await session.projects.updateProjectSettings(currentProject.id, projectSizeForAspect('21:9')); await refreshCurrentProject(); onApplied(); })],
             ]}

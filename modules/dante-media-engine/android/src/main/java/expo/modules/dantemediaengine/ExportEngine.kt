@@ -286,7 +286,7 @@ object ExportEngine {
     if (sequences.isEmpty()) {
       throw IllegalStateException("Export needs at least one clip with media")
     }
-    val overlays = overlayEffect(request.optJSONArray("overlays"))
+    val overlays = overlayEffect(request.optJSONArray("overlays"), request.optInt("width", 1080))
     val presentation = Presentation.createForWidthAndHeight(
       request.optInt("width", 1920),
       request.optInt("height", 1080),
@@ -378,11 +378,12 @@ object ExportEngine {
     return builder.build()
   }
 
-  private fun overlayEffect(array: JSONArray?): OverlayEffect? {
+  private fun overlayEffect(array: JSONArray?, canvasWidth: Int): OverlayEffect? {
     if (array == null || array.length() == 0) return null
     val overlays = mutableListOf<androidx.media3.effect.TextureOverlay>()
     for (index in 0 until array.length()) {
       val item = array.getJSONObject(index)
+      item.put("canvasWidth", canvasWidth)
       val startUs = item.optLong("startUs")
       val endUs = item.optLong("endUs", Long.MAX_VALUE)
       if (item.optString("kind") == "sticker" || item.optString("stickerId").isNotBlank()) {
@@ -512,7 +513,7 @@ private class FontTextOverlay(
     if (visible.isBlank()) return empty
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
       this.color = color
-      textSize = item.optDouble("fontSize", 42.0).toFloat() * 2.2f
+      textSize = (item.optDouble("fontSize", 42.0) * item.optDouble("scale", 1.0) * (item.optDouble("canvasWidth", 1080.0) / 360.0)).toFloat()
       typeface = resolveTypeface(context, fontFamily)
       textAlign = Paint.Align.LEFT
     }

@@ -1,13 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, BackHandler, Platform, Pressable, ScrollView, Text, Vibration, View, useWindowDimensions } from 'react-native';
+import { BackHandler, Platform, Pressable, Text, Vibration, View, useWindowDimensions } from 'react-native';
 
 import { useAppState } from '../app/AppState';
 import { framesToUs } from '../domain/time';
 import { appendAssetsToTimeline } from '../editor/projectFlow';
 import { ExportSheet } from '../editor/ExportSheet';
 import { TimelineBoard } from '../editor/TimelineBoard';
-import { EditorToolId, selectionKind, toolsForSelection } from '../editor/toolbar';
+import { EditorToolId } from '../editor/toolbar';
 import { ToolSheet } from '../editor/ToolSheets';
+import { EditorDock } from '../editor/EditorDock';
+import { StudioActionSheet } from '../editor/StudioActionSheet';
+import { DockCategoryId } from '../editor/dockCatalog';
+import { snapToCanvasCenter } from '../editor/canvasSnap';
+import { DrawingDocument, parseDrawing, serializeDrawing, appendStroke } from '../drawing/strokes';
+import { OverlayChrome } from '../preview/OverlayChrome';
+import { DrawingLayer } from '../preview/DrawingLayer';
 import { importAssetsFromSaf } from '../media/importMedia';
 import { playbackEnded } from '../preview/previewSync';
 import { PreviewStage } from '../preview/PreviewStage';
@@ -19,7 +26,6 @@ import {
   selectClips,
   sequenceDurationUs,
   setPlayhead,
-  setSnapping,
   setZoom,
   snapTimeUs,
   splitClip,
@@ -58,18 +64,26 @@ export function EditorWorkspace() {
   } = useAppState();
   const [playing, setPlaying] = useState(false);
   const [tool, setTool] = useState<EditorToolId | null>(null);
+  const [dock, setDock] = useState<DockCategoryId | null>(null);
+  const [action, setAction] = useState<string | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [resolutionOpen, setResolutionOpen] = useState(false);
+  const [drawing, setDrawing] = useState<DrawingDocument>({ strokes: [] });
+  const [drawMode, setDrawMode] = useState(false);
+  const [drawColor] = useState('#FFFFFF');
+  const [drawSize] = useState(8);
+  const [guide, setGuide] = useState({ vertical: false, horizontal: false });
+  const [previewCanvas, setPreviewCanvas] = useState({ width: 1, height: 1 });
   const [revision, setRevision] = useState(0);
   const [keyframes, setKeyframes] = useState<KeyframeRecord[]>([]);
   const [vuLevels, setVuLevels] = useState<Record<string, number>>({});
   const mediaById = useMemo(() => new Map(media.map((asset) => [asset.id, asset])), [media]);
   const selected = timeline?.clips.find((clip) => timeline.selectedClipIds.includes(clip.id)) ?? null;
   const selectedTrack = timeline?.tracks.find((track) => track.id === selected?.track_id) ?? null;
-  const tools = toolsForSelection(selectionKind(selected, selectedTrack?.kind));
   const { width: viewportWidth, height: viewportHeight } = useWindowDimensions();
   const [previewViewport, setPreviewViewport] = useState({ width: 0, height: 0 });
   const desktop = viewportWidth > 768;
-  const compactHeader = viewportWidth < 420;
   const safe = useSafeAreaPadding();
   const autoSelectedProject = useRef<string | null>(null);
   const timelineRef = useRef(timeline);
@@ -78,7 +92,31 @@ export function EditorWorkspace() {
   useEffect(() => {
     if (!session || !currentProject || !timeline) return;
     void session.studio.listProjectKeyframes(currentProject.id).then(setKeyframes);
+    void session.settings.get(`drawing_${currentProject.id}`, '').then((raw) => setDrawing(parseDrawing(raw)));
   }, [session, currentProject?.id, timeline?.clips.length, revision]);
+
+  useEffect(() => {
+    if (!session || !currentProject) return;
+    void session.settings.get(`pending_tool_${currentProject.id}`, '').then((pending) => {
+      if (!pending) return;
+      void session.settings.set(`pending_tool_${currentProject.id}`, '');
+      if (pending === 'cutout') setTool('cutout');
+      else if (pending === 'subtitle') setTool('subtitle');
+      else if (pending === 'lut') setTool('color');
+      else if (pending === 'proxy') setTool('proxy');
+      else if (pending === 'stabilize') setAction('stabilize');
+      else if (pending === 'splitAudio') setAction('extract');
+      else if (pending === 'silence') setTool('audio');
+      else if (pending === 'autocut') setTool('audio');
+      else if (pending === 'cover') {
+        const clip = timeline?.clips.find((item) => item.media_asset_id);
+        const asset = clip?.media_asset_id ? media.find((item) => item.id === clip.media_asset_id) : null;
+        if (asset?.thumbnail_path) {
+          void session.projects.updateProjectSettings(currentProject.id, { thumbnail_path: asset.thumbnail_path });
+        }
+      } else setAction(pending);
+    });
+  }, [session, currentProject?.id]);
 
   useEffect(() => {
     if (!session || !timeline) return;
@@ -129,15 +167,20 @@ export function EditorWorkspace() {
         setExportOpen(false);
         return true;
       }
-      if (tool) {
+      if (tool || action) {
         setTool(null);
+        setAction(null);
+        return true;
+      }
+      if (dock) {
+        setDock(null);
         return true;
       }
       setRoute('home');
       return true;
     });
     return () => sub.remove();
-  }, [exportOpen, tool, setRoute]);
+  }, [exportOpen, tool, action, dock, setRoute]);
 
   useEffect(() => {
     if (!playing) return;
@@ -203,7 +246,29 @@ export function EditorWorkspace() {
       setRevision((value) => value + 1);
     });
 
-  const onTool = (id: EditorToolId) => {
+  const sheetToolFor = (id: string): EditorToolId | null => {
+    const map: Record<string, EditorToolId> = {
+      volume: 'volume',
+      animation: 'animation',
+      effects: 'effects',
+      speed: 'speed',
+      trim: 'trim',
+      opacity: 'opacity',
+      cutout: 'cutout',
+      track: 'track',
+      transition: 'transition',
+      filter: 'color',
+      lut: 'color',
+      overlay: 'overlay',
+      addOverlay: 'overlay',
+      sticker: 'overlay',
+      freeze: 'edit',
+      proxy: 'proxy',
+    };
+    return map[id] ?? null;
+  };
+
+  const onDockAction = (id: string) => {
     const clip = selected ?? (timeline ? activeVideoClip(timeline) : null);
     if (id === 'split' && clip) {
       Vibration.vibrate(12);
@@ -218,81 +283,75 @@ export function EditorWorkspace() {
       void applyTimeline('delete', (state) => deleteClips(state, [clip.id], true));
       return;
     }
-    setTool(id);
+    const mapped = sheetToolFor(id);
+    if (mapped) {
+      setTool(mapped);
+      setAction(null);
+      return;
+    }
+    setAction(id);
+    setTool(null);
   };
 
+  const resolutionLabel = formatResolutionBadge(currentProject.width, currentProject.height, currentProject.fps_num, currentProject.fps_den).replace(' • ', ' ');
+
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+    <View style={{ flex: 1, backgroundColor: '#0A0A0D' }}>
+      {fullscreen ? null : (
       <View
         style={{
           paddingTop: safe.top,
           minHeight: 52 + safe.top,
-          paddingHorizontal: compactHeader ? 8 : 10,
+          paddingHorizontal: 12,
           paddingBottom: 6,
           flexDirection: 'row',
           alignItems: 'center',
-          gap: compactHeader ? 6 : 8,
+          gap: 10,
         }}
       >
-        <Pressable onPress={() => setRoute('home')} accessibilityLabel="Kembali" hitSlop={8}>
-          <AppIcon name="arrow-back" size={22} color={colors.text} />
+        <Pressable onPress={() => setRoute('home')} accessibilityLabel="Kembali" hitSlop={8} style={{ width: 32, height: 32, alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ color: colors.text, fontSize: 26, fontWeight: '500' }}>×</Text>
         </Pressable>
+        <View style={{ flex: 1 }} />
         <Pressable
-          style={{ flex: 1, minWidth: 0 }}
-          onPress={() =>
-            Alert.prompt?.('Ubah nama', currentProject.name, (value) => {
-              if (!value) return;
-              void run(async () => {
-                await session.projects.renameProject(currentProject.id, value);
-                await openProject(currentProject.id);
-              });
-            }) ??
-            Alert.alert('Ubah nama', 'Gunakan menu proyek di Beranda untuk mengubah nama.')
-          }
+          onPress={() => setResolutionOpen((value) => !value)}
+          accessibilityLabel={resolutionLabel}
+          style={{ borderWidth: 1, borderColor: colors.line, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 6 }}
         >
-          <Text numberOfLines={1} style={{ color: colors.text, fontWeight: '800' }}>
-            {currentProject.name}
-          </Text>
-        </Pressable>
-        <View style={{ borderWidth: 1, borderColor: colors.line, borderRadius: 8, paddingHorizontal: compactHeader ? 6 : 8, paddingVertical: 2 }}>
-          <Text style={{ color: colors.muted, fontSize: compactHeader ? 10 : 11 }}>
-            {compactHeader
-              ? formatResolutionBadge(currentProject.width, currentProject.height, currentProject.fps_num, currentProject.fps_den).split(' • ')[0]
-              : formatResolutionBadge(currentProject.width, currentProject.height, currentProject.fps_num, currentProject.fps_den)}
-          </Text>
-        </View>
-        <Pressable
-          disabled={!canUndo}
-          onPress={() => void undo()}
-          accessibilityLabel="Urungkan"
-          accessibilityHint="Urungkan perubahan terakhir"
-          style={{ opacity: canUndo ? 1 : 0.4, alignItems: 'center', minWidth: compactHeader ? 28 : 36 }}
-        >
-          <AppIcon name="arrow-undo" size={20} color={colors.text} />
-          {compactHeader ? null : <Text style={{ color: colors.muted, fontSize: 9, fontWeight: '700' }}>Urungkan</Text>}
-        </Pressable>
-        <Pressable
-          disabled={!canRedo}
-          onPress={() => void redo()}
-          accessibilityLabel="Ulangi"
-          accessibilityHint="Ulangi perubahan yang dibatalkan"
-          style={{ opacity: canRedo ? 1 : 0.4, alignItems: 'center', minWidth: compactHeader ? 28 : 32 }}
-        >
-          <AppIcon name="arrow-redo" size={20} color={colors.text} />
-          {compactHeader ? null : <Text style={{ color: colors.muted, fontSize: 9, fontWeight: '700' }}>Ulangi</Text>}
+          <Text style={{ color: colors.text, fontSize: 12, fontWeight: '800' }}>{resolutionLabel} ▾</Text>
         </Pressable>
         <Pressable
           onPress={() => setExportOpen(true)}
-          style={{ backgroundColor: colors.accent, borderRadius: 10, paddingHorizontal: compactHeader ? 8 : 10, paddingVertical: 6, flexDirection: 'row', gap: 4, alignItems: 'center' }}
+          accessibilityLabel="Ekspor"
+          style={{ backgroundColor: '#06B6D4', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7 }}
         >
-          <AppIcon name="arrow-up" size={16} color={colors.accentText} />
-          <Text style={{ color: colors.accentText, fontWeight: '800' }}>Ekspor</Text>
+          <Text style={{ color: '#041016', fontWeight: '800' }}>Ekspor</Text>
         </Pressable>
       </View>
+      )}
+      {resolutionOpen ? (
+        <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8, paddingHorizontal: 12, paddingBottom: 8 }}>
+          {([['1080p 30fps', 1920, 1080, 30], ['4K 30fps', 3840, 2160, 30]] as Array<[string, number, number, number]>).map(([label, width, height, fps]) => (
+            <Pressable
+              key={label}
+              onPress={() =>
+                void run(async () => {
+                  await session.projects.updateProjectSettings(currentProject.id, { width, height, fps_num: fps, fps_den: 1 });
+                  await openProject(currentProject.id);
+                  setResolutionOpen(false);
+                })
+              }
+              style={{ borderRadius: 999, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 10, paddingVertical: 6 }}
+            >
+              <Text style={{ color: colors.text, fontWeight: '700', fontSize: 12 }}>{label}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
 
       <View
         style={{
-          flex: desktop ? 0.62 : 0.44,
+          flex: fullscreen ? 1 : desktop ? 0.62 : 0.44,
           minHeight: desktop ? 320 : 180,
           alignItems: 'center',
           backgroundColor: '#000',
@@ -328,6 +387,12 @@ export function EditorWorkspace() {
             backgroundColor: '#000',
             overflow: 'hidden',
           }}
+          onLayout={(event) => {
+            setPreviewCanvas({
+              width: Math.max(1, event.nativeEvent.layout.width),
+              height: Math.max(1, event.nativeEvent.layout.height),
+            });
+          }}
         >
         <PreviewStage
           timeline={timeline}
@@ -343,10 +408,12 @@ export function EditorWorkspace() {
           }}
           onMoveText={(layerId, x, y) =>
             void run(async () => {
+              const snapped = snapToCanvasCenter(x, y);
+              setGuide({ vertical: snapped.guide.vertical, horizontal: snapped.guide.horizontal });
               const layers = await session.studio.listTextLayers(currentProject.id);
               const layer = layers.find((item) => item.id === layerId);
               if (!layer) return;
-              await session.studio.upsertTextLayer({ ...layer, x, y });
+              await session.studio.upsertTextLayer({ ...layer, x: snapped.x, y: snapped.y });
               setRevision((value) => value + 1);
             })
           }
@@ -356,10 +423,43 @@ export function EditorWorkspace() {
               if (!clip) return;
               const studio = parseStudioJson(clip.studio_json);
               if (!studio.sticker) return;
+              const snapped = snapToCanvasCenter(patch.x ?? studio.sticker.x, patch.y ?? studio.sticker.y);
+              setGuide({ vertical: snapped.guide.vertical, horizontal: snapped.guide.horizontal });
               const updated = await persistClipStudio(timeline, clip, session.studio, {
-                sticker: { ...studio.sticker, ...patch },
+                sticker: { ...studio.sticker, ...patch, x: snapped.x, y: snapped.y },
               });
               await applyTimeline('stiker', () => updated);
+              setRevision((value) => value + 1);
+            })
+          }
+        />
+        <DrawingLayer
+          drawing={drawing}
+          enabled={drawMode}
+          color={drawColor}
+          size={drawSize}
+          canvas={previewCanvas}
+          onStroke={(stroke) => {
+            const next = appendStroke(drawing, stroke);
+            setDrawing(next);
+            void session.settings.set(`drawing_${currentProject.id}`, serializeDrawing(next));
+          }}
+        />
+        <OverlayChrome
+          visible={Boolean(selected && (selectedTrack?.kind === 'overlay' || selectedTrack?.kind === 'text' || parseStudioJson(selected.studio_json).sticker || parseStudioJson(selected.studio_json).pip))}
+          guideVertical={guide.vertical}
+          guideHorizontal={guide.horizontal}
+          onDelete={() => selected && void applyTimeline('hapus overlay', (state) => deleteClips(state, [selected.id], true))}
+          onDuplicate={() => selected && void applyTimeline('duplikat overlay', (state) => duplicateClips(state, [selected.id]))}
+          onRotate={() =>
+            selected &&
+            void run(async () => {
+              const studio = parseStudioJson(selected.studio_json);
+              const updated = await persistClipStudio(timeline, selected, session.studio, {
+                rotation: studio.rotation + 15,
+                sticker: studio.sticker ? { ...studio.sticker, rotation: studio.sticker.rotation + 15 } : studio.sticker,
+              });
+              await applyTimeline('putar overlay', () => updated);
               setRevision((value) => value + 1);
             })
           }
@@ -368,6 +468,7 @@ export function EditorWorkspace() {
         </View>
       </View>
 
+      {fullscreen ? null : (
       <View
         testID="transport-bar"
         style={{
@@ -375,45 +476,64 @@ export function EditorWorkspace() {
           flexDirection: 'row',
           alignItems: 'center',
           paddingHorizontal: 12,
-          gap: 12,
-          backgroundColor: colors.panel,
+          gap: 10,
+          backgroundColor: '#0E0E12',
           zIndex: 8,
           borderTopWidth: 1,
           borderTopColor: colors.line,
         }}
       >
+          <Pressable onPress={() => setFullscreen(true)} accessibilityLabel="Layar penuh" style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}>
+            <AppIcon name="expand" size={18} color={colors.text} />
+          </Pressable>
+          <View style={{ flex: 1 }} />
           <Pressable
             onPress={() => setPlaying((value) => !value)}
             accessibilityLabel={playing ? 'Jeda' : 'Putar'}
             testID="transport-play"
             style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}
           >
-            <AppIcon name={playing ? 'pause' : 'play'} size={22} color={colors.accent} />
+            <AppIcon name={playing ? 'pause' : 'play'} size={22} color={colors.text} />
           </Pressable>
-          <Text style={{ color: colors.text, fontWeight: '700' }}>
-            {formatDuration(timeline.playheadUs)} / {formatDuration(duration)}
-          </Text>
           <View style={{ flex: 1 }} />
-          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 3, height: 18 }}>
-            {timeline.tracks.filter((track) => track.kind === 'video' || track.kind === 'audio').map((track) => (
-              <View key={track.id} style={{ width: 6, height: 18, backgroundColor: colors.line, borderRadius: 2, justifyContent: 'flex-end' }}>
-                <View style={{ height: Math.max(2, (vuLevels[track.id] ?? 0) * 18), backgroundColor: playing ? colors.accent : colors.muted, borderRadius: 2 }} />
-              </View>
-            ))}
-          </View>
-          <Text style={{ color: colors.muted }}>{formatAspect(currentProject.width, currentProject.height)}</Text>
-          <Pressable onPress={() => void replaceTimeline(setZoom(timeline, timeline.zoom - 16), false)}>
-            <Text style={{ color: colors.text, fontSize: 18 }}>−</Text>
+          <Pressable
+            onPress={() =>
+              void run(async () => {
+                if (!selected) return;
+                await session.studio.addKeyframe({
+                  project_id: currentProject.id,
+                  clip_id: selected.id,
+                  effect_id: null,
+                  property: 'posX',
+                  time_us: Math.max(0, timeline.playheadUs - selected.start_us),
+                  value_json: JSON.stringify(parseStudioJson(selected.studio_json).posX),
+                  interpolation: 'linear',
+                });
+                setKeyframes(await session.studio.listProjectKeyframes(currentProject.id));
+              })
+            }
+            accessibilityLabel="Tambah keyframe"
+          >
+            <Text style={{ color: colors.text, fontSize: 18 }}>◇+</Text>
           </Pressable>
-          <Pressable onPress={() => void replaceTimeline(setZoom(timeline, timeline.zoom + 16), false)}>
-            <Text style={{ color: colors.text, fontSize: 18 }}>+</Text>
+          <Pressable disabled={!canUndo} onPress={() => void undo()} accessibilityLabel="Urungkan" style={{ opacity: canUndo ? 1 : 0.4 }}>
+            <AppIcon name="arrow-undo" size={18} color={colors.text} />
           </Pressable>
-          <Pressable onPress={() => void replaceTimeline(setSnapping(timeline, !timeline.snapping), false)}>
-            <AppIcon name="scan" size={18} color={timeline.snapping ? colors.accent : colors.muted} />
+          <Pressable disabled={!canRedo} onPress={() => void redo()} accessibilityLabel="Ulangi" style={{ opacity: canRedo ? 1 : 0.4 }}>
+            <AppIcon name="arrow-redo" size={18} color={colors.text} />
           </Pressable>
+          <Text style={{ color: colors.muted, fontSize: 12, minWidth: 78, textAlign: 'right' }}>
+            {formatDuration(timeline.playheadUs)}
+          </Text>
       </View>
+      )}
+      {fullscreen ? (
+        <Pressable onPress={() => setFullscreen(false)} style={{ position: 'absolute', top: safe.top + 8, left: 12, zIndex: 20 }}>
+          <AppIcon name="contract" size={22} color="#fff" />
+        </Pressable>
+      ) : null}
 
-      {!tool && !exportOpen ? (
+      {!tool && !action && !exportOpen && !fullscreen ? (
         <View style={{ flex: desktop ? 0.42 : Platform.OS === 'web' ? 0.48 : 0.38 }}>
           <TimelineBoard
             timeline={timeline}
@@ -466,44 +586,41 @@ export function EditorWorkspace() {
           />
         </View>
       ) : (
-        <View style={{ flex: desktop ? 0.42 : Platform.OS === 'web' ? 0.48 : 0.38, backgroundColor: colors.panel, borderTopWidth: 1, borderTopColor: colors.line, paddingBottom: safe.bottom }}>
+        <View style={{ flex: desktop ? 0.42 : 0.42, backgroundColor: colors.panel, borderTopWidth: 1, borderTopColor: colors.line, paddingBottom: safe.bottom }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 8 }}>
-            <Pressable onPress={() => { setTool(null); setExportOpen(false); }} accessibilityLabel="Tutup">
+            <Pressable onPress={() => { setTool(null); setAction(null); setExportOpen(false); }} accessibilityLabel="Tutup">
               <AppIcon name="close" size={22} color={colors.text} />
             </Pressable>
             <Text style={{ flex: 1, textAlign: 'center', color: colors.text, fontWeight: '800' }}>
-              {exportOpen ? 'Ekspor' : tools.find((item) => item.id === tool)?.label ?? 'Alat'}
+              {exportOpen ? 'Ekspor' : action ?? 'Alat'}
             </Text>
-            <Pressable onPress={() => { setTool(null); setExportOpen(false); setRevision((value) => value + 1); }} accessibilityLabel="Selesai">
+            <Pressable onPress={() => { setTool(null); setAction(null); setExportOpen(false); setRevision((value) => value + 1); }} accessibilityLabel="Selesai">
               <AppIcon name="checkmark" size={22} color={colors.accent} />
             </Pressable>
           </View>
           <View style={{ flex: 1, paddingHorizontal: 12 }}>
-            {exportOpen ? <ExportSheet onClose={() => setExportOpen(false)} /> : tool ? <ToolSheet tool={tool} clip={selected} onApplied={() => setRevision((value) => value + 1)} /> : null}
+            {exportOpen ? (
+              <ExportSheet onClose={() => setExportOpen(false)} />
+            ) : tool ? (
+              <ToolSheet tool={tool} clip={selected} onApplied={() => setRevision((value) => value + 1)} />
+            ) : action ? (
+              <StudioActionSheet
+                action={action}
+                clip={selected}
+                drawing={drawing}
+                onDrawing={setDrawing}
+                onDrawMode={setDrawMode}
+                onApplied={() => setRevision((value) => value + 1)}
+              />
+            ) : null}
           </View>
         </View>
       )}
 
-      {!tool && !exportOpen ? (
-        <ScrollView
-          horizontal
-          style={{ maxHeight: 78 + safe.bottom, backgroundColor: colors.panel }}
-          contentContainerStyle={{ paddingHorizontal: 8, paddingBottom: safe.bottom, alignItems: 'center', gap: 4 }}
-        >
-          {tools.map((item) => (
-            <Pressable
-              key={item.id}
-              onPress={() => onTool(item.id)}
-              accessibilityLabel={item.label}
-              style={{ width: 76, minWidth: 76, alignItems: 'center', gap: 4, paddingVertical: 8 }}
-            >
-              <AppIcon name={item.icon as never} size={20} color={colors.text} />
-              <Text numberOfLines={1} style={{ color: colors.text, fontSize: 11, fontWeight: '700', width: 72, textAlign: 'center' }}>
-                {item.shortLabel ?? item.label}
-              </Text>
-            </Pressable>
-          ))}
-        </ScrollView>
+      {!tool && !action && !exportOpen && !fullscreen ? (
+        <View style={{ paddingBottom: safe.bottom }}>
+          <EditorDock category={dock} onCategory={setDock} onAction={onDockAction} />
+        </View>
       ) : null}
     </View>
   );

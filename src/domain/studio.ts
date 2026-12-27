@@ -109,6 +109,14 @@ export type ClipStudioState = {
   sticker: StickerState | null;
   backgroundRemoval: BackgroundRemovalState;
   frameBlend: boolean;
+  retouch: number;
+  motionBlur: number;
+  relight: number;
+  qualityEnhance: number;
+  qualityDenoise: number;
+  qualityDeflicker: number;
+  qualitySuperRes: boolean;
+  opticalFlow: boolean;
 };
 
 export const DEFAULT_CLIP_STUDIO: ClipStudioState = {
@@ -154,6 +162,14 @@ export const DEFAULT_CLIP_STUDIO: ClipStudioState = {
   sticker: null,
   backgroundRemoval: { ...DEFAULT_BACKGROUND_REMOVAL },
   frameBlend: true,
+  retouch: 0,
+  motionBlur: 0,
+  relight: 0,
+  qualityEnhance: 0,
+  qualityDenoise: 0,
+  qualityDeflicker: 0,
+  qualitySuperRes: false,
+  opticalFlow: false,
 };
 
 export function parseStudioJson(raw: string | null | undefined): ClipStudioState {
@@ -197,6 +213,14 @@ export function parseStudioJson(raw: string | null | undefined): ClipStudioState
         : null,
       backgroundRemoval: { ...DEFAULT_BACKGROUND_REMOVAL, ...(parsed.backgroundRemoval ?? {}) },
       frameBlend: parsed.frameBlend !== false,
+      retouch: clampUnit(parsed.retouch),
+      motionBlur: clampUnit(parsed.motionBlur),
+      relight: clampUnit(parsed.relight),
+      qualityEnhance: clampUnit(parsed.qualityEnhance),
+      qualityDenoise: clampUnit(parsed.qualityDenoise),
+      qualityDeflicker: clampUnit(parsed.qualityDeflicker),
+      qualitySuperRes: Boolean(parsed.qualitySuperRes),
+      opticalFlow: Boolean(parsed.opticalFlow),
     };
   } catch {
     return parseStudioJson(null);
@@ -222,6 +246,12 @@ export function totalRotation(state: ClipStudioState): number {
 
 export function clampOpacity(value: number): number {
   return Math.min(1, Math.max(0, value));
+}
+
+function clampUnit(value: unknown): number {
+  const numeric = typeof value === 'number' ? value : 0;
+  if (!Number.isFinite(numeric)) return 0;
+  return Math.min(1, Math.max(0, numeric));
 }
 
 export function clampCrop(crop: CropRect): CropRect {
@@ -272,7 +302,22 @@ export function videoEffectsPayload(
     blendMode: state.blendMode,
     stabilize: state.stabilize,
     effects: extras?.effects ?? [],
-    colorGrade: skipGrade ? DEFAULT_COLOR_GRADE : state.colorGrade,
+    colorGrade: skipGrade
+      ? DEFAULT_COLOR_GRADE
+      : {
+          ...state.colorGrade,
+          brightness: Math.min(1, state.colorGrade.brightness + state.relight * 0.18 + state.qualityEnhance * 0.08),
+          contrast: Math.min(1, state.colorGrade.contrast + state.qualityEnhance * 0.1 + (state.qualitySuperRes ? 0.06 : 0)),
+          saturation: Math.min(1, state.colorGrade.saturation + state.retouch * 0.08),
+        },
+    retouch: state.retouch,
+    motionBlur: state.motionBlur,
+    relight: state.relight,
+    qualityEnhance: state.qualityEnhance,
+    qualityDenoise: state.qualityDenoise,
+    qualityDeflicker: state.qualityDeflicker,
+    qualitySuperRes: state.qualitySuperRes,
+    opticalFlow: state.opticalFlow,
     hsl: skipGrade ? DEFAULT_HSL : state.hsl,
     wheels: skipGrade ? DEFAULT_WHEELS : state.wheels,
     curveLut: skipGrade ? [] : extras?.curveLut ?? [],

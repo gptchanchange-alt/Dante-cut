@@ -30,7 +30,9 @@ export type WebExportRequest = {
     y: number;
     color: string;
     fontSize: number;
+    scale?: number;
   }>;
+  drawingJson?: string;
   transitions?: Array<{
     fromClipId: string;
     toClipId: string;

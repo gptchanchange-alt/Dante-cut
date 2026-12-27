@@ -2,7 +2,7 @@
   "expo": {
     "name": "Dante Cut",
     "slug": "dante-cut",
-    "version": "1.5.1",
+    "version": "1.6.0",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -27,7 +27,7 @@
     },
     "android": {
       "package": "com.dantecut.app",
-      "versionCode": 8,
+      "versionCode": 9,
       "edgeToEdgeEnabled": true,
       "adaptiveIcon": {
         "backgroundColor": "#0B0D10",

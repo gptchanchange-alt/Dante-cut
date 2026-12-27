@@ -1,8 +1,8 @@
-# Dante Cut 1.5.1
+# Dante Cut 1.6.0
 
 **Dante Cut** is a 100% offline-first Android video editor. Projects, media, edits, and exports stay on the device. The app does not require an account, a cloud backend, or a network connection to edit and render.
 
-This repository is the clean source for **Dante Cut 1.5.1**: React Native, Expo, TypeScript, and a custom Kotlin module (`modules/dante-media-engine`) built through the Expo Modules API.
+This repository is the clean source for **Dante Cut 1.6.0**: React Native, Expo, TypeScript, and a custom Kotlin module (`modules/dante-media-engine`) built through the Expo Modules API.
 
 ## Key features
 
@@ -136,8 +136,8 @@ CI maps those GitHub secrets onto the Gradle signing environment (`DANCUT_STORE_
 To publish a release, push a version tag after CI is green:
 
 ```bash
-git tag v1.5.1
-git push origin v1.5.1
+git tag v1.6.0
+git push origin v1.6.0
 ```
 
 ## Secrets policy

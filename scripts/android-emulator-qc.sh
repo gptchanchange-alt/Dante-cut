@@ -3,7 +3,7 @@
 # Usage: scripts/android-emulator-qc.sh <apk-path> [output-dir]
 set -euo pipefail
 
-APK_PATH="${1:-dist-apk/dante-cut-1.5.1-x86_64.apk}"
+APK_PATH="${1:-dist-apk/dante-cut-1.6.0-x86_64.apk}"
 OUT_DIR="${2:-android-emulator-qc}"
 PKG="com.dantecut.app"
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
@@ -108,7 +108,7 @@ wait_for_home_ui() {
   local attempt
   for attempt in $(seq 1 30); do
     dump_ui "/sdcard/home.xml" "home.xml" || true
-    if python3 "$ROOT_DIR/scripts/find-ui-tap.py" "home.xml" "Dante Cut" "+ Proyek Baru" "Proyek Baru" "Mulai proyek kosong" >/dev/null; then
+    if python3 "$ROOT_DIR/scripts/find-ui-tap.py" "home.xml" "Dante Cut" "+ Video Baru" "+ Proyek Baru" "Proyek Baru" "Mulai proyek kosong" >/dev/null; then
       echo "Home UI ready after attempt ${attempt}"
       return 0
     fi
@@ -132,12 +132,12 @@ fi
 capture_screen "android-home.png"
 dump_ui "/sdcard/home.xml" "home.xml"
 
-if ! tap_from_xml "home.xml" "Demo Pantai Senja" "+ Proyek Baru" "Proyek Baru" "Mulai proyek kosong"; then
-  fail_with_artifacts "Could not find Demo Pantai Senja, + Proyek Baru, or Mulai proyek kosong on the home screen"
+if ! tap_from_xml "home.xml" "Demo Pantai Senja" "+ Video Baru" "+ Proyek Baru" "Proyek Baru" "Mulai proyek kosong"; then
+  fail_with_artifacts "Could not find Demo Pantai Senja, + Video Baru, or Mulai proyek kosong on the home screen"
 fi
 
 sleep 3
-# + Proyek Baru opens the Storage Access Framework picker. Cancel it so the
+# + Video Baru opens the Storage Access Framework picker. Cancel it so the
 # newly created project still opens in the editor.
 if adb shell uiautomator dump /sdcard/after-home-tap.xml >/dev/null; then
   adb pull /sdcard/after-home-tap.xml after-home-tap.xml >/dev/null || true
