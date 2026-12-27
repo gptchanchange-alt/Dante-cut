@@ -29,9 +29,12 @@ def node_labels(node: ET.Element) -> list[str]:
     return [value for value in values if value]
 
 
-def matches(node: ET.Element, needle: str) -> bool:
+def matches(node: ET.Element, needle: str, exact: bool = False) -> bool:
     needle_l = needle.lower()
-    return any(needle_l in label.lower() for label in node_labels(node))
+    labels = [label.lower() for label in node_labels(node)]
+    if exact:
+        return any(needle_l == label for label in labels)
+    return any(needle_l in label for label in labels)
 
 
 def clickable_bounds(node: ET.Element, parents: dict[ET.Element, ET.Element]) -> tuple[int, int, int, int] | None:
@@ -52,15 +55,24 @@ def main() -> int:
         print("usage: find-ui-tap.py <xml> <label> [label...]", file=sys.stderr)
         return 2
 
-    xml_path = sys.argv[1]
-    needles = sys.argv[2:]
+    exact = False
+    args = sys.argv[1:]
+    if args and args[0] == "--exact":
+        exact = True
+        args = args[1:]
+    if len(args) < 2:
+        print("usage: find-ui-tap.py [--exact] <xml> <label> [label...]", file=sys.stderr)
+        return 2
+
+    xml_path = args[0]
+    needles = args[1:]
     tree = ET.parse(xml_path)
     root = tree.getroot()
     parents = {child: parent for parent in root.iter() for child in parent}
 
     for needle in needles:
         for node in root.iter():
-            if not matches(node, needle):
+            if not matches(node, needle, exact):
                 continue
             bounds = clickable_bounds(node, parents)
             if not bounds:

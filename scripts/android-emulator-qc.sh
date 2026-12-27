@@ -96,7 +96,7 @@ for _ in range(4):
         break
     tapped = False
     for label in labels:
-        result = subprocess.run(["python3", finder, local, label], capture_output=True, text=True)
+        result = subprocess.run(["python3", finder, "--exact", local, label], capture_output=True, text=True)
         if result.returncode == 0:
             x, y, *_ = result.stdout.strip().split()
             subprocess.run(["adb", "shell", "input", "tap", x, y], check=False)
@@ -141,6 +141,12 @@ wait_for_home_ui() {
   for attempt in $(seq 1 30); do
     dismiss_system_ui
     dump_ui "/sdcard/home.xml" "home.xml" || true
+    if picker_visible "home.xml"; then
+      echo "Media picker was open before the home check; sending BACK"
+      adb shell input keyevent 4
+      sleep 2
+      continue
+    fi
     if python3 "$ROOT_DIR/scripts/find-ui-tap.py" "home.xml" "Dante Cut" "+ Video Baru" "+ Proyek Baru" "Proyek Baru" "Mulai proyek kosong" >/dev/null; then
       echo "Home UI ready after attempt ${attempt}"
       return 0
