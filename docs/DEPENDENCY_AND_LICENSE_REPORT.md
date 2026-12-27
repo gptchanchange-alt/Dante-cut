@@ -52,3 +52,7 @@ Dante Cut application source in this repository is MIT, matching the root `LICEN
 - No cloud SDKs, analytics, or network clients are required at runtime.
 - Offline ASR and background-removal models are not bundled, so those features stay BLOCKED instead of adding unlicensed model weights.
 - HDR remains gated; the export path tone-maps to SDR.
+- Vendored gl-transitions shaders in `modules/dante-media-engine/android/src/main/assets/transitions` keep their MIT or BSD headers. Extra-sampler transitions such as DisplacementMap and LumaWipe are excluded.
+- Blend-mode formulas follow the W3C Compositing and Blending Level 1 specification, with jamieowen/glsl-blend (MIT) as a formula reference.
+- GIF export uses an in-repo GIF89a encoder. AndroidX Media3 stays on 1.11.2 (Apache-2.0).
+- Existing offline auto features keep ML Kit selfie segmentation and Vosk; those entries stay unlabeled as AI.

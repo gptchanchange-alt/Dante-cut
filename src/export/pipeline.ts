@@ -38,6 +38,11 @@ export type ExportPipelineInput = {
   availableBytes: number;
   outputPath: string;
   native?: NativeExportBridge;
+  opticalFlow?: boolean;
+  watermark?: { kind: 'none' } | { kind: 'image'; uri: string; x: number; y: number; scale: number; opacity: number } | { kind: 'text'; text: string; x: number; y: number; opacity: number };
+  mode?: 'video' | 'gif';
+  gifColors?: 128 | 256;
+  gifDither?: boolean;
 };
 
 export function timelineDurationUs(timeline: TimelineState): number {
@@ -70,6 +75,11 @@ export async function prepareExportJob(input: ExportPipelineInput): Promise<{
     selection: input.selection,
     outputPath: input.outputPath,
     colorProfile: input.selection.colorProfile ?? 'sdr',
+    opticalFlow: input.opticalFlow,
+    watermark: input.watermark ?? { kind: 'none' },
+    mode: input.mode,
+    gifColors: input.gifColors,
+    gifDither: input.gifDither,
   });
   if (request.videoClips.length === 0 && request.audioClips.length === 0) {
     throw new Error('Export needs at least one clip with media');

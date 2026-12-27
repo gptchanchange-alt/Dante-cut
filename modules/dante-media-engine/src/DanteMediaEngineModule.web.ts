@@ -1110,6 +1110,41 @@ class DanteMediaEngineModule extends NativeModule {
   async readCrashStateAsync(path: string): Promise<string | null> {
     return webExists(path) ? webReadText(path) : null;
   }
+
+  async startGifExportAsync(requestJson: string): Promise<ExportProgress> {
+    return this.startExportAsync(requestJson);
+  }
+
+  async estimateGifSizeAsync(_requestJson: string): Promise<number> {
+    return 1_000_000;
+  }
+
+  async getEncoderSupportAsync(mime: string, width: number, height: number, fps: number) {
+    return { mime, width, height, fps, supported: width <= 1920 && height <= 1080 };
+  }
+
+  getDevicePerformanceProfile() {
+    return { maxDecoderInstances: 2, maxConcurrentVideoLayers: 1, maxWidth: 1920, maxHeight: 1080, memoryClassMb: 256, glesVersion: 3 };
+  }
+
+  async enqueueProxyAsync(assetUri: string, height: number): Promise<ProxyResult> {
+    return this.generateProxyAsync(assetUri, '', height);
+  }
+
+  async cancelProxyAsync(_assetUri: string): Promise<void> {}
+
+  async writeAtomicTextAsync(path: string, contents: string): Promise<void> {
+    webWriteText(`${path}.tmp`, contents);
+    webWriteText(path, contents);
+  }
+
+  async importCubeLutAsync(safUri: string): Promise<CubeLutParseResult> {
+    return this.parseCubeLutAsync(safUri);
+  }
+
+  async publishGifToGalleryAsync(sourcePath: string, displayName: string): Promise<string> {
+    return this.publishVideoToGalleryAsync(sourcePath, displayName);
+  }
 }
 
 export default registerWebModule(DanteMediaEngineModule, 'DanteMediaEngine');

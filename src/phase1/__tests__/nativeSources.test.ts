@@ -184,6 +184,11 @@ describe('dante-media-engine native sources', () => {
     expect(read('android/src/main/java/expo/modules/dantemediaengine/ExportEngine.kt')).toContain('HdrToneMap.preferredMode');
     expect(read('android/src/main/java/expo/modules/dantemediaengine/DanteExportService.kt')).toContain('Ekspor Video Dante Cut');
     expect(read('android/src/main/java/expo/modules/dantemediaengine/DanteExportService.kt')).toContain('FOREGROUND_SERVICE_TYPE_DATA_SYNC');
+    expect(read('android/src/main/java/expo/modules/dantemediaengine/DanteExportService.kt')).toContain('FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING');
+    expect(read('android/src/main/java/expo/modules/dantemediaengine/GifEncoder.kt')).toContain('GIF89a');
+    expect(read('android/src/main/java/expo/modules/dantemediaengine/LutGlEffect.kt')).toContain('DOMAIN_MIN');
+    expect(read('android/src/main/java/expo/modules/dantemediaengine/ChromaMaskGlEffect.kt')).toContain('cbcr');
+    expect(read('android/src/main/assets/transitions/Cube.glsl')).toContain('License: MIT');
     expect(read('android/src/main/java/expo/modules/dantemediaengine/ExportCheckpointStore.kt')).toContain('completedSegments');
     expect(read('android/src/main/java/expo/modules/dantemediaengine/DanteBackgroundRemovalEffect.kt')).toContain('uMaskSampler');
     expect(read('android/src/main/java/expo/modules/dantemediaengine/SelfieSegmenterEngine.kt')).toContain('SelfieSegmenterOptions');

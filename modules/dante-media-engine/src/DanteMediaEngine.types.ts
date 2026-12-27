@@ -265,6 +265,23 @@ export type PerformanceReport = {
   cpuFallback: boolean;
 };
 
+export type DevicePerformanceProfile = {
+  maxDecoderInstances: number;
+  maxConcurrentVideoLayers: number;
+  maxWidth: number;
+  maxHeight: number;
+  memoryClassMb: number;
+  glesVersion: number;
+};
+
+export type EncoderSupport = {
+  mime: string;
+  width: number;
+  height: number;
+  fps: number;
+  supported: boolean;
+};
+
 export type CacheStats = {
   fileCount: number;
   totalBytes: number;

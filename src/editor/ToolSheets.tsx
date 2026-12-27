@@ -76,6 +76,50 @@ const TRANSITION_LABELS: Record<string, string> = {
   diagonal: 'Sapuan Diagonal',
   'film-burn': 'Bakar Film',
   'fade-black': 'Pudar Hitam',
+  'gl-cube': 'Cube',
+  'gl-doorway': 'Doorway',
+  'gl-crosswarp': 'CrossWarp',
+  'gl-ripple': 'Ripple',
+  'gl-swirl': 'Swirl',
+  'gl-bookflip': 'BookFlip',
+  'gl-glitchmemories': 'GlitchMemories',
+  'gl-pixelize': 'Pixelize',
+  'gl-morph': 'Morph',
+  'gl-wind': 'Wind',
+  'gl-dreamyzoom': 'DreamyZoom',
+  'gl-filmburn': 'FilmBurn',
+  'gl-crosszoom': 'CrossZoom',
+  'gl-polkadotscurtain': 'PolkaDotsCurtain',
+  'gl-directionalwipe': 'DirectionalWipe',
+  'gl-windowslices': 'WindowSlices',
+  'gl-radialwipe': 'RadialWipe',
+  'gl-pinwheel': 'Pinwheel',
+  'gl-heartwipe': 'HeartWipe',
+  'gl-bowtie': 'BowTie',
+  'gl-gridflip': 'GridFlip',
+  'gl-simplezoom': 'SimpleZoom',
+  'gl-bounce': 'Bounce',
+  'gl-mosaic': 'Mosaic',
+  'gl-kaleidoscope': 'Kaleidoscope',
+  'gl-swap': 'Swap',
+  'gl-squeeze': 'Squeeze',
+  'gl-fade': 'Fade GL',
+  'gl-circleopen': 'CircleOpen',
+  'gl-clockwipe': 'ClockWipe',
+  'gl-waterdrop': 'WaterDrop',
+  'gl-defocusblur': 'DefocusBlur',
+  'gl-directionalwarp': 'DirectionalWarp',
+  'gl-randomsquares': 'RandomSquares',
+  'gl-hexagonalize': 'Hexagonalize',
+  'gl-windowblinds': 'WindowBlinds',
+  'gl-rotatescalefade': 'RotateScaleFade',
+  'gl-colordistance': 'ColorDistance',
+  'gl-multiplyblend': 'MultiplyBlend',
+  'gl-doommelt': 'DoomMelt',
+  'gl-flyeye': 'FlyEye',
+  'gl-colorphase': 'ColorPhase',
+  'gl-fadegrayscale': 'FadeGrayscale',
+  'gl-dreamy': 'Dreamy',
 };
 const GRADE_LABELS: Array<[keyof ReturnType<typeof clampGrade>, string]> = [
   ['brightness', 'Kecerahan'],
@@ -924,6 +968,16 @@ export function ToolSheet({
               ['Multiply', () => clip && void patchStudio({ blendMode: 'multiply' })],
               ['Lighten', () => clip && void patchStudio({ blendMode: 'lighten' })],
               ['Darken', () => clip && void patchStudio({ blendMode: 'darken' })],
+              ['Soft Light', () => clip && void patchStudio({ blendMode: 'soft-light' })],
+              ['Hard Light', () => clip && void patchStudio({ blendMode: 'hard-light' })],
+              ['Color Dodge', () => clip && void patchStudio({ blendMode: 'color-dodge' })],
+              ['Color Burn', () => clip && void patchStudio({ blendMode: 'color-burn' })],
+              ['Linear Dodge (Add)', () => clip && void patchStudio({ blendMode: 'add' })],
+              ['Difference', () => clip && void patchStudio({ blendMode: 'difference' })],
+              ['Exclusion', () => clip && void patchStudio({ blendMode: 'exclusion' })],
+              ['Hue', () => clip && void patchStudio({ blendMode: 'hue' })],
+              ['Saturation', () => clip && void patchStudio({ blendMode: 'saturation' })],
+              ['Luminosity', () => clip && void patchStudio({ blendMode: 'luminosity' })],
               ['Garis', () => clip && void patchStudio({ mask: { ...(studio?.mask ?? { kind: 'linear', x: 0.1, y: 0.1, w: 0.8, h: 0.8, feather: 0.1, invert: false, rotation: 0 }), kind: 'linear' } })],
               ['Lingkaran', () => clip && void patchStudio({ mask: { ...(studio?.mask ?? { kind: 'circle', x: 0.1, y: 0.1, w: 0.8, h: 0.8, feather: 0.1, invert: false, rotation: 0 }), kind: 'circle' } })],
               ['Persegi', () => clip && void patchStudio({ mask: { ...(studio?.mask ?? { kind: 'rectangle', x: 0.1, y: 0.1, w: 0.8, h: 0.8, feather: 0.1, invert: false, rotation: 0 }), kind: 'rectangle' } })],
@@ -1094,6 +1148,15 @@ export function ToolSheet({
           <Slider value={studio.chroma.smoothness} min={0} max={1} onChange={(value) => void patchStudio({ chroma: { ...studio.chroma, smoothness: value } })} />
           <Text style={label}>Kurangi Pantulan Warna</Text>
           <Slider value={studio.chroma.spill} min={0} max={1} onChange={(value) => void patchStudio({ chroma: { ...studio.chroma, spill: value } })} />
+          <Text style={label}>Bulu tepi chroma</Text>
+          <Slider value={studio.chroma.feather ?? 0} min={0} max={1} onChange={(value) => void patchStudio({ chroma: { ...studio.chroma, feather: value } })} />
+          <Text style={label}>Ciutkan / lebarkan tepi</Text>
+          <Slider value={(studio.chroma.choke ?? 0) + 1} min={0} max={2} onChange={(value) => void patchStudio({ chroma: { ...studio.chroma, choke: value - 1 } })} />
+          <RowButtons
+            items={[
+              [studio.chroma.showMatte ? 'Matte: nyala' : 'Tampilkan matte', () => void patchStudio({ chroma: { ...studio.chroma, showMatte: !studio.chroma.showMatte } })],
+            ]}
+          />
         </View>
       ) : null}
 

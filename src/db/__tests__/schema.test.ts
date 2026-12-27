@@ -25,10 +25,10 @@ describe('SQLite schema and migrations', () => {
     await db.close();
   });
 
-  it('enables foreign keys and creates all 20 required tables', async () => {
+  it('enables foreign keys and creates all 21 required tables', async () => {
     expect(await foreignKeysEnabled(db)).toBe(true);
     await assertRequiredTables(db);
-    expect(REQUIRED_TABLES).toHaveLength(20);
+    expect(REQUIRED_TABLES).toHaveLength(21);
     expect(await integrityCheck(db)).toBe('ok');
     const version = await db.get<{ value: string }>(
       "SELECT value FROM app_settings WHERE key = 'schema_version'"
@@ -39,7 +39,7 @@ describe('SQLite schema and migrations', () => {
   it('is idempotent when migrations run twice', async () => {
     await migrateDatabase(db);
     const rows = await db.all('SELECT version FROM schema_migrations');
-    expect(rows).toHaveLength(4);
+    expect(rows).toHaveLength(5);
   });
 
   it('rejects clip rows that reference a missing track', async () => {

@@ -86,6 +86,11 @@ export type Media3ExportRequest = {
   restartPolicy: 'restart-from-beginning';
   keyframeSampling: 'per-frame';
   colorProfile: 'sdr' | 'hdr10';
+  opticalFlow?: boolean;
+  watermark?: { kind: 'none' } | { kind: 'image'; uri: string; x: number; y: number; scale: number; opacity: number } | { kind: 'text'; text: string; x: number; y: number; opacity: number };
+  mode?: 'video' | 'gif';
+  gifColors?: 128 | 256;
+  gifDither?: boolean;
 };
 
 export function buildMedia3ExportRequest(input: {
@@ -101,6 +106,11 @@ export function buildMedia3ExportRequest(input: {
   selection: ExportSelection & { videoBitrate: number; audioBitrate: number };
   outputPath: string;
   colorProfile?: 'sdr' | 'hdr10';
+  opticalFlow?: boolean;
+  watermark?: Media3ExportRequest['watermark'];
+  mode?: 'video' | 'gif';
+  gifColors?: 128 | 256;
+  gifDither?: boolean;
 }): Media3ExportRequest {
   const videoTracks = input.timeline.tracks.filter(
     (track) => (track.kind === 'video' || track.kind === 'image' || track.kind === 'overlay') && track.hidden === 0
@@ -176,6 +186,11 @@ export function buildMedia3ExportRequest(input: {
     restartPolicy: 'restart-from-beginning',
     keyframeSampling: 'per-frame',
     colorProfile: input.colorProfile ?? input.selection.colorProfile ?? 'sdr',
+    opticalFlow: Boolean(input.opticalFlow),
+    watermark: input.watermark ?? { kind: 'none' },
+    mode: input.mode ?? 'video',
+    gifColors: input.gifColors ?? 256,
+    gifDither: input.gifDither ?? true,
   };
 }
 

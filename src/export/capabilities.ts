@@ -26,7 +26,9 @@ export const RESOLUTION_PRESETS = [
   { id: '720p', width: 1280, height: 720 },
   { id: '1080p', width: 1920, height: 1080 },
   { id: '1440p', width: 2560, height: 1440 },
+  { id: '2K', width: 2560, height: 1440 },
   { id: '4k', width: 3840, height: 2160 },
+  { id: '4K', width: 3840, height: 2160 },
 ] as const;
 
 export const FRAME_RATE_CANDIDATES = [24, 25, 30, 50, 60];

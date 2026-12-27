@@ -145,7 +145,9 @@ class DanteExportService : Service() {
       .setProgress(100, progress, progress <= 0)
       .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Batalkan", cancelIntent)
       .build()
-    if (Build.VERSION.SDK_INT >= 29) {
+    if (Build.VERSION.SDK_INT >= 35) {
+      startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING)
+    } else if (Build.VERSION.SDK_INT >= 29) {
       startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
     } else {
       startForeground(NOTIFICATION_ID, notification)

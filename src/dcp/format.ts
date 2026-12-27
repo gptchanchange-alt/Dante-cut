@@ -32,7 +32,16 @@ export function parseDcp(raw: string): DcpDocument {
   try {
     parsed = JSON.parse(raw);
   } catch {
-    throw new Error('The .dcp file is not valid JSON');
+    const split = raw.indexOf('\n');
+    if (split > 0) {
+      try {
+        parsed = JSON.parse(raw.slice(split + 1));
+      } catch {
+        throw new Error('The .dcp file is not valid JSON');
+      }
+    } else {
+      throw new Error('The .dcp file is not valid JSON');
+    }
   }
   if (!parsed || typeof parsed !== 'object') {
     throw new Error('The .dcp file is empty or malformed');

@@ -102,6 +102,10 @@ export type MediaAssetRecord = {
   proxy_uri: string | null;
   use_proxy: number;
   waveform_path: string | null;
+  proxy_status?: string | null;
+  proxy_height?: number | null;
+  proxy_fingerprint?: string | null;
+  waveform_pyramid_path?: string | null;
   created_at: string;
   updated_at: string;
 };

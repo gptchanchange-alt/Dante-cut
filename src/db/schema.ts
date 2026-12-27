@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 export const REQUIRED_TABLES = [
   'projects',
@@ -21,6 +21,7 @@ export const REQUIRED_TABLES = [
   'audit_results',
   'bug_reports',
   'app_settings',
+  'project_journal',
 ] as const;
 
 export const MIGRATION_V1 = `
@@ -327,4 +328,23 @@ ALTER TABLE export_presets ADD COLUMN aspect TEXT NOT NULL DEFAULT '16:9';
 ALTER TABLE export_presets ADD COLUMN social_preset TEXT;
 ALTER TABLE render_jobs ADD COLUMN error_code TEXT;
 ALTER TABLE render_jobs ADD COLUMN restart_policy TEXT NOT NULL DEFAULT 'restart-from-beginning';
+`;
+
+export const MIGRATION_V5 = `
+ALTER TABLE media_assets ADD COLUMN proxy_status TEXT NOT NULL DEFAULT 'none';
+ALTER TABLE media_assets ADD COLUMN proxy_height INTEGER;
+ALTER TABLE media_assets ADD COLUMN proxy_fingerprint TEXT;
+ALTER TABLE media_assets ADD COLUMN waveform_pyramid_path TEXT;
+ALTER TABLE projects ADD COLUMN clean_shutdown INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE projects ADD COLUMN last_snapshot_sha TEXT;
+ALTER TABLE audio_settings ADD COLUMN eq_bands_json TEXT;
+ALTER TABLE audio_settings ADD COLUMN gate_json TEXT;
+CREATE TABLE IF NOT EXISTS project_journal (
+  id TEXT PRIMARY KEY NOT NULL,
+  project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  seq INTEGER NOT NULL,
+  op_json TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_journal_project ON project_journal(project_id, seq);
 `;

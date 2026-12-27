@@ -10,7 +10,23 @@ import { clipNeedsSlowMotion, frameBlendAmount } from '../speed/frameBlend';
 import { StickerState } from '../stickers/catalog';
 import { TransitionEvaluation } from '../transitions/engine';
 
-export type BlendMode = 'normal' | 'multiply' | 'screen' | 'overlay' | 'darken' | 'lighten' | 'add';
+export type BlendMode =
+  | 'normal'
+  | 'multiply'
+  | 'screen'
+  | 'overlay'
+  | 'darken'
+  | 'lighten'
+  | 'soft-light'
+  | 'hard-light'
+  | 'color-dodge'
+  | 'color-burn'
+  | 'add'
+  | 'difference'
+  | 'exclusion'
+  | 'hue'
+  | 'saturation'
+  | 'luminosity';
 export type MaskKind = 'none' | 'rectangle' | 'circle' | 'linear' | 'mirror';
 export type StabilizeStrength = 'off' | 'standar' | 'maksimal';
 export type TextAnimation =
@@ -59,6 +75,9 @@ export type ChromaState = {
   similarity: number;
   smoothness: number;
   spill: number;
+  feather?: number;
+  choke?: number;
+  showMatte?: boolean;
 };
 
 export type BorderState = {
@@ -138,7 +157,7 @@ export const DEFAULT_CLIP_STUDIO: ClipStudioState = {
   pip: false,
   adjustmentLayer: false,
   mask: { kind: 'none', x: 0.1, y: 0.1, w: 0.8, h: 0.8, feather: 0, invert: false, rotation: 0 },
-  chroma: { enabled: false, color: '#00FF00', similarity: 0.4, smoothness: 0.1, spill: 0.1 },
+  chroma: { enabled: false, color: '#00FF00', similarity: 0.4, smoothness: 0.1, spill: 0.1, feather: 0, choke: 0, showMatte: false },
   border: { width: 0, color: '#FFFFFF', radius: 0 },
   shadow: { offsetX: 0, offsetY: 0, blur: 0, color: '#000000', opacity: 0 },
   colorGrade: { ...DEFAULT_COLOR_GRADE },
@@ -185,7 +204,13 @@ export function parseStudioJson(raw: string | null | undefined): ClipStudioState
       mask: { ...DEFAULT_CLIP_STUDIO.mask, ...(parsed.mask ?? {}), rotation: parsed.mask?.rotation ?? 0 },
       stabilize: parsed.stabilize === 'standar' || parsed.stabilize === 'maksimal' ? parsed.stabilize : 'off',
       audioDetached: Boolean(parsed.audioDetached),
-      chroma: { ...DEFAULT_CLIP_STUDIO.chroma, ...(parsed.chroma ?? {}) },
+      chroma: {
+        ...DEFAULT_CLIP_STUDIO.chroma,
+        ...(parsed.chroma ?? {}),
+        feather: parsed.chroma?.feather ?? 0,
+        choke: parsed.chroma?.choke ?? 0,
+        showMatte: Boolean(parsed.chroma?.showMatte),
+      },
       border: { ...DEFAULT_CLIP_STUDIO.border, ...(parsed.border ?? {}) },
       shadow: { ...DEFAULT_CLIP_STUDIO.shadow, ...(parsed.shadow ?? {}) },
       colorGrade: clampGrade({ ...DEFAULT_COLOR_GRADE, ...(parsed.colorGrade ?? {}) }),
