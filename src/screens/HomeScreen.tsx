@@ -185,11 +185,11 @@ export function HomeScreen() {
                               setMenuId(project.id);
                               setRename(project.name);
                             }}
-                            style={{ width: 148, backgroundColor: colors.panel, borderRadius: 16, overflow: 'hidden' }}
+                            style={{ width: 168, backgroundColor: colors.panel, borderRadius: 16, overflow: 'hidden' }}
                           >
                             <View style={{ height: 88, backgroundColor: colors.panelAlt }}>
                               {project.thumbnail_path ? (
-                                <Image source={{ uri: mediaDisplayUri(project.thumbnail_path) }} style={{ width: 148, height: 88 }} />
+                                <Image source={{ uri: mediaDisplayUri(project.thumbnail_path) }} style={{ width: 168, height: 88 }} />
                               ) : (
                                 <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
                                   <AppIcon name="film" size={22} color={colors.muted} />

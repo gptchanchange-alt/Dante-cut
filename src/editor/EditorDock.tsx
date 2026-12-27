@@ -32,10 +32,15 @@ export function EditorDock({
                 <Pressable
                   onPress={() => onAction(action.id)}
                   accessibilityLabel={action.label}
-                  style={{ width: 78, minHeight: 64, alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 4 }}
+                  style={{ width: 88, minHeight: 68, alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 4 }}
                 >
                   <AppIcon name={action.icon as IconName} size={20} color={colors.text} />
-                  <Text numberOfLines={2} style={{ color: colors.text, fontSize: 11, fontWeight: '700', textAlign: 'center', width: 74, lineHeight: 13 }}>
+                  <Text
+                    numberOfLines={2}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.82}
+                    style={{ color: colors.text, fontSize: 11, fontWeight: '700', textAlign: 'center', width: 84, lineHeight: 13 }}
+                  >
                     {action.label}
                   </Text>
                 </Pressable>
@@ -52,10 +57,15 @@ export function EditorDock({
               key={item.id}
               onPress={() => onCategory(active ? null : item.id)}
               accessibilityLabel={item.label}
-              style={{ width: 76, minHeight: 62, alignItems: 'center', justifyContent: 'center', gap: 4 }}
+              style={{ width: 72, minHeight: 62, alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 2 }}
             >
               <AppIcon name={item.icon as IconName} size={20} color={active ? colors.accent : colors.text} />
-              <Text numberOfLines={1} style={{ color: active ? colors.accent : colors.text, fontSize: 11, fontWeight: '800', width: 72, textAlign: 'center' }}>
+              <Text
+                numberOfLines={2}
+                adjustsFontSizeToFit
+                minimumFontScale={0.8}
+                style={{ color: active ? colors.accent : colors.text, fontSize: 10, fontWeight: '800', width: 68, textAlign: 'center', lineHeight: 12 }}
+              >
                 {item.label}
               </Text>
             </Pressable>
