@@ -104,6 +104,20 @@ adb install -r "$APK_PATH"
 adb shell pm grant "$PKG" android.permission.RECORD_AUDIO >/dev/null 2>&1 || true
 adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
 
+wait_for_home_ui() {
+  local attempt
+  for attempt in $(seq 1 30); do
+    dump_ui "/sdcard/home.xml" "home.xml" || true
+    if python3 "$ROOT_DIR/scripts/find-ui-tap.py" "home.xml" "Dante Cut" "+ Proyek Baru" "Proyek Baru" "Mulai proyek kosong" >/dev/null; then
+      echo "Home UI ready after attempt ${attempt}"
+      return 0
+    fi
+    echo "Waiting for home UI (attempt ${attempt}/30)..."
+    sleep 3
+  done
+  return 1
+}
+
 adb logcat -c
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
@@ -111,6 +125,10 @@ echo "Launched $PKG, waiting for boot..."
 sleep 12
 dismiss_system_ui
 assert_alive "home"
+if ! wait_for_home_ui; then
+  capture_screen "android-home.png"
+  fail_with_artifacts "Home screen UI did not become ready"
+fi
 capture_screen "android-home.png"
 dump_ui "/sdcard/home.xml" "home.xml"
 
