@@ -63,6 +63,7 @@ picker_visible() {
 dismiss_picker_until_editor() {
   local attempt
   for attempt in $(seq 1 8); do
+    dismiss_system_ui
     dump_ui "/sdcard/after-home-tap.xml" "after-home-tap.xml" || true
     if picker_visible "after-home-tap.xml"; then
       echo "SAF picker detected; sending BACK so the editor can open (attempt ${attempt})"
@@ -84,7 +85,7 @@ dismiss_system_ui() {
 import subprocess, sys, tempfile, os
 finder = sys.argv[1]
 labels = [
-    "Allow", "ALLOW", "While using the app", "Izinkan", "Saat aplikasi digunakan",
+    "Wait", "Allow", "ALLOW", "While using the app", "Izinkan", "Saat aplikasi digunakan",
     "OK", "Got it", "Continue",
 ]
 for _ in range(4):
@@ -138,6 +139,7 @@ adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 
 wait_for_home_ui() {
   local attempt
   for attempt in $(seq 1 30); do
+    dismiss_system_ui
     dump_ui "/sdcard/home.xml" "home.xml" || true
     if python3 "$ROOT_DIR/scripts/find-ui-tap.py" "home.xml" "Dante Cut" "+ Video Baru" "+ Proyek Baru" "Proyek Baru" "Mulai proyek kosong" >/dev/null; then
       echo "Home UI ready after attempt ${attempt}"
