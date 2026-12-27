@@ -140,6 +140,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android/sdk/ndk /opt/ghc /usr/local/.ghcup /usr/share/swift /usr/local/share/powershell /usr/share/miniconda /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          df -h
+
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
@@ -164,6 +169,7 @@ jobs:
           if [ ! -e "$ANDROID_HOME/platforms/android-37" ]; then
             ln -s android-37.0 "$ANDROID_HOME/platforms/android-37"
           fi
+          df -h
 
       - name: Enable KVM
         run: |
@@ -201,6 +207,12 @@ jobs:
           mkdir -p dist-apk
           cp android/app/build/outputs/apk/debug/app-debug.apk dist-apk/dante-cut-1.5.1-x86_64.apk
           ls -lh dist-apk/dante-cut-1.5.1-x86_64.apk
+
+      - name: Free disk space for emulator image
+        run: |
+          rm -rf node_modules android/app/build android/app/.cxx android/.gradle "$HOME/.gradle" "$HOME/.npm"
+          sudo rm -rf "$ANDROID_HOME/ndk" "$ANDROID_HOME/cmake"
+          df -h
 
       - name: Run x86_64 emulator QC
         uses: reactivecircus/android-emulator-runner@v2
