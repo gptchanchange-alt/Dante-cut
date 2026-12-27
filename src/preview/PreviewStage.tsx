@@ -15,6 +15,7 @@ import { colors } from '../ui/theme';
 import { evaluateMotion } from '../motion/keyframeEngine';
 import { mediaDisplayUri } from '../ui/mediaUri';
 import { evaluateClipPreview } from './previewEvaluation';
+import { scaledTextSize } from '../export/textScale';
 import { clipContainsPlayhead, sequenceDurationUs } from '../timeline/engine';
 import { playheadFromSource, resolvePreviewTarget } from './previewSync';
 
@@ -347,11 +348,11 @@ export function PreviewStage({
             <Text
               style={{
                 color: layer.color,
-                fontSize: layer.font_size * layer.scale * animated.scale,
+                fontSize: scaledTextSize(layer.font_size, canvas.width, 360, layer.scale * animated.scale),
                 fontWeight: layer.font_weight as '600',
                 fontFamily: layer.font_family ?? undefined,
                 letterSpacing: layer.letter_spacing,
-                lineHeight: layer.font_size * layer.line_spacing,
+                lineHeight: scaledTextSize(layer.font_size, canvas.width, 360, layer.scale) * layer.line_spacing,
                 textAlign: layer.alignment as 'center',
                 opacity: animated.opacity,
                 transform: [

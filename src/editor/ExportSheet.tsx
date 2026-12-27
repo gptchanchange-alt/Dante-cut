@@ -158,6 +158,7 @@ export function ExportSheet({ onClose }: { onClose: () => void }) {
         subtitles: await session.studio.listSubtitles(currentProject.id),
         keyframes: await session.studio.listProjectKeyframes(currentProject.id),
         transitions: await session.studio.listTransitions(currentProject.id),
+        drawingJson: await session.settings.get(`drawing_${currentProject.id}`, ''),
         selection,
         capabilities,
         availableBytes: DanteMediaEngine.getStorageSnapshot(session.files.root).availableBytes,

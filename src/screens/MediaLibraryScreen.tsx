@@ -7,11 +7,19 @@ import { MediaKind } from '../domain/types';
 import { importFromSaf, relinkFromSaf } from '../media/importMedia';
 import { AppIcon } from '../ui/icons';
 import { Button, Card, Field, Row, Subtitle, Title } from '../ui/primitives';
+import { formatFileSize } from '../ui/format';
 import { mediaDisplayUri } from '../ui/mediaUri';
 import { useSafeAreaPadding } from '../ui/safeArea';
 import { colors } from '../ui/theme';
 
 const KINDS: MediaKind[] = ['video', 'audio', 'image', 'font', 'lut'];
+const KIND_LABEL: Record<MediaKind, string> = {
+  video: 'Video',
+  audio: 'Audio',
+  image: 'Gambar',
+  font: 'Font',
+  lut: 'LUT',
+};
 
 export function MediaLibraryScreen() {
   const { session, media, currentProject, refreshMedia, run } = useAppState();
@@ -37,17 +45,16 @@ export function MediaLibraryScreen() {
   if (!session) return null;
 
   return (
-    <ScrollView contentContainerStyle={{ gap: 12, paddingTop: safe.top + 8, paddingBottom: 32 + safe.bottom }}>
-      <Title icon="images">Media Library</Title>
+    <ScrollView contentContainerStyle={{ gap: 12, paddingTop: 8, paddingBottom: 16, paddingHorizontal: 16 }}>
+      <Title icon="images">Pustaka</Title>
       <Subtitle>
-        Imports keep the original Storage Access Framework URI. Dante Cut never copies over or deletes
-        user files.
+        Impor memakai URI Storage Access Framework asli. Dante Cut tidak menimpa atau menghapus berkas pengguna.
       </Subtitle>
       <Row>
         {KINDS.map((item) => (
           <Button
             key={item}
-            label={`Import ${item}`}
+            label={`Impor ${KIND_LABEL[item]}`}
             onPress={() =>
               void run(async () => {
                 await importFromSaf(session.media, item, currentProject?.id ?? null);
@@ -57,20 +64,20 @@ export function MediaLibraryScreen() {
           />
         ))}
       </Row>
-      <Field value={search} onChangeText={setSearch} placeholder="Search media" />
+      <Field value={search} onChangeText={setSearch} placeholder="Cari media" />
       <Row>
-        <Button label="Recent" tone={sort === 'recent' ? 'primary' : 'secondary'} onPress={() => setSort('recent')} />
-        <Button label="Name" tone={sort === 'name' ? 'primary' : 'secondary'} onPress={() => setSort('name')} />
-        <Button label="Duration" tone={sort === 'duration' ? 'primary' : 'secondary'} onPress={() => setSort('duration')} />
-        <Button label="Size" tone={sort === 'size' ? 'primary' : 'secondary'} onPress={() => setSort('size')} />
+        <Button label="Terbaru" tone={sort === 'recent' ? 'primary' : 'secondary'} onPress={() => setSort('recent')} />
+        <Button label="Nama" tone={sort === 'name' ? 'primary' : 'secondary'} onPress={() => setSort('name')} />
+        <Button label="Durasi" tone={sort === 'duration' ? 'primary' : 'secondary'} onPress={() => setSort('duration')} />
+        <Button label="Ukuran" tone={sort === 'size' ? 'primary' : 'secondary'} onPress={() => setSort('size')} />
         <Button
-          label={favoritesOnly ? 'Favorites on' : 'Favorites'}
+          label={favoritesOnly ? 'Favorit aktif' : 'Favorit'}
           tone="secondary"
           onPress={() => setFavoritesOnly((value) => !value)}
         />
-        <Button label="All kinds" tone={kind === 'all' ? 'primary' : 'secondary'} onPress={() => setKind('all')} />
+        <Button label="Semua jenis" tone={kind === 'all' ? 'primary' : 'secondary'} onPress={() => setKind('all')} />
         {KINDS.map((item) => (
-          <Button key={item} label={item} tone={kind === item ? 'primary' : 'secondary'} onPress={() => setKind(item)} />
+          <Button key={item} label={KIND_LABEL[item]} tone={kind === item ? 'primary' : 'secondary'} onPress={() => setKind(item)} />
         ))}
       </Row>
       {visible.map((asset) => (
@@ -82,18 +89,17 @@ export function MediaLibraryScreen() {
             <Text style={{ color: colors.text, fontWeight: '700', flex: 1 }}>{asset.display_name}</Text>
           </Row>
           <Subtitle>
-            {asset.kind} · {asset.width ?? '-'}×{asset.height ?? '-'} · {asset.duration_us ?? 0} µs ·{' '}
-            {asset.codec ?? 'n/a'} · {asset.file_size ?? 0} bytes
+            {KIND_LABEL[asset.kind]} · {asset.width ?? '-'}×{asset.height ?? '-'} · {asset.codec ?? 'tanpa codec'} · {formatFileSize(asset.file_size)}
           </Subtitle>
           {asset.missing ? (
             <Row>
               <AppIcon name="warning" size={16} color={colors.warning} />
-              <Subtitle>Missing media. Relink the original file; Dante Cut never overwrites user originals.</Subtitle>
+              <Subtitle>Media hilang. Tautkan ulang berkas asli; Dante Cut tidak menimpa berkas pengguna.</Subtitle>
             </Row>
           ) : null}
           <Row>
             <Button
-              label={asset.favorite ? 'Unfavorite' : 'Favorite'}
+              label={asset.favorite ? 'Hapus favorit' : 'Favorit'}
               tone="secondary"
               onPress={() =>
                 void run(async () => {
@@ -103,7 +109,7 @@ export function MediaLibraryScreen() {
               }
             />
             <Button
-              label="Replace"
+              label="Ganti"
               tone="secondary"
               onPress={() =>
                 void run(async () => {
@@ -128,7 +134,7 @@ export function MediaLibraryScreen() {
           </Row>
         </Card>
       ))}
-      {visible.length === 0 ? <Subtitle>No media matches the current filters.</Subtitle> : null}
+      {visible.length === 0 ? <Subtitle>Tidak ada media yang cocok dengan filter ini.</Subtitle> : null}
     </ScrollView>
   );
 }

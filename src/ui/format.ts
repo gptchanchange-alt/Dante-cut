@@ -66,6 +66,8 @@ export function formatAspect(width: number, height: number): '9:16' | '16:9' | '
   if (Math.abs(ratio - 16 / 9) < 0.08) return '16:9';
   if (Math.abs(ratio - 9 / 16) < 0.08) return '9:16';
   if (Math.abs(ratio - 4 / 5) < 0.08) return '4:5';
+  if (Math.abs(ratio - 4 / 3) < 0.08) return '4:3';
+  if (Math.abs(ratio - 3 / 4) < 0.08) return '3:4';
   if (Math.abs(ratio - 21 / 9) < 0.12) return '21:9';
   return `${width}:${height}`;
 }

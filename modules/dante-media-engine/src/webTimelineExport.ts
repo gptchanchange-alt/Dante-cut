@@ -8,6 +8,8 @@ import {
   sourcePixelSize,
 } from '../../../src/export/frameGeometry';
 import { blobWithWebmDuration } from '../../../src/export/webmDuration';
+import { scaledTextSize } from '../../../src/export/textScale';
+import { parseDrawing } from '../../../src/drawing/strokes';
 import {
   activeExportTransition,
   clipAtTime,
@@ -295,13 +297,29 @@ export async function renderWebTimelineExport(
       if (timeUs < overlay.startUs || timeUs > overlay.endUs) continue;
       context.save();
       context.fillStyle = overlay.color || '#FFFFFF';
-      const fontSize = Math.max(12, overlay.fontSize || 28);
+      const fontSize = scaledTextSize(overlay.fontSize || 28, width, 360, overlay.scale ?? 1);
       context.font = `700 ${fontSize}px sans-serif`;
       context.textAlign = 'center';
       context.textBaseline = 'middle';
       const measured = context.measureText(overlay.text).width;
       const x = clampCenteredTextX(width, measured, overlay.x * width, Math.max(12, width * 0.04));
       context.fillText(overlay.text, x, overlay.y * height);
+      context.restore();
+    }
+    const drawing = parseDrawing(request.drawingJson);
+    for (const stroke of drawing.strokes) {
+      if (stroke.points.length < 2) continue;
+      context.save();
+      context.strokeStyle = stroke.color;
+      context.lineWidth = Math.max(1, stroke.size * (width / 360));
+      context.lineCap = 'round';
+      context.lineJoin = 'round';
+      context.beginPath();
+      context.moveTo(stroke.points[0].x * width, stroke.points[0].y * height);
+      for (const point of stroke.points.slice(1)) {
+        context.lineTo(point.x * width, point.y * height);
+      }
+      context.stroke();
       context.restore();
     }
   };

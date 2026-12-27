@@ -107,28 +107,28 @@ jobs:
         run: |
           mkdir -p dist-apk
           if [ -f android/app/build/outputs/apk/release/app-release.apk ]; then
-            cp android/app/build/outputs/apk/release/app-release.apk dist-apk/dante-cut-1.5.1-arm64-v8a.apk
+            cp android/app/build/outputs/apk/release/app-release.apk dist-apk/dante-cut-1.6.0-arm64-v8a.apk
           elif [ -f android/app/build/outputs/apk/debug/app-debug.apk ]; then
-            cp android/app/build/outputs/apk/debug/app-debug.apk dist-apk/dante-cut-1.5.1-arm64-v8a.apk
+            cp android/app/build/outputs/apk/debug/app-debug.apk dist-apk/dante-cut-1.6.0-arm64-v8a.apk
           else
             echo "No APK found in debug or release outputs" >&2
             find android/app/build/outputs/apk -type f -name "*.apk" -print || true
             exit 1
           fi
-          ls -lh dist-apk/dante-cut-1.5.1-arm64-v8a.apk
+          ls -lh dist-apk/dante-cut-1.6.0-arm64-v8a.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: dante-cut-apk
-          path: dist-apk/dante-cut-1.5.1-arm64-v8a.apk
+          path: dist-apk/dante-cut-1.6.0-arm64-v8a.apk
           if-no-files-found: error
 
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: dist-apk/dante-cut-1.5.1-arm64-v8a.apk
+          files: dist-apk/dante-cut-1.6.0-arm64-v8a.apk
           generate_release_notes: true
           fail_on_unmatched_files: true
 
@@ -205,8 +205,8 @@ jobs:
       - name: Stage emulator APK
         run: |
           mkdir -p dist-apk
-          cp android/app/build/outputs/apk/debug/app-debug.apk dist-apk/dante-cut-1.5.1-x86_64.apk
-          ls -lh dist-apk/dante-cut-1.5.1-x86_64.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist-apk/dante-cut-1.6.0-x86_64.apk
+          ls -lh dist-apk/dante-cut-1.6.0-x86_64.apk
 
       - name: Free disk space for emulator image
         run: |
@@ -225,7 +225,7 @@ jobs:
           emulator-boot-timeout: 600
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
-          script: bash scripts/android-emulator-qc.sh dist-apk/dante-cut-1.5.1-x86_64.apk android-emulator-qc
+          script: bash scripts/android-emulator-qc.sh dist-apk/dante-cut-1.6.0-x86_64.apk android-emulator-qc
 
       - name: Upload emulator QC artifacts
         if: always()

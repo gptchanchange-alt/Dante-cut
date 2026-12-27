@@ -3,7 +3,7 @@
 # Usage: scripts/android-emulator-qc.sh <apk-path> [output-dir]
 set -euo pipefail
 
-APK_PATH="${1:-dist-apk/dante-cut-1.5.1-x86_64.apk}"
+APK_PATH="${1:-dist-apk/dante-cut-1.6.0-x86_64.apk}"
 OUT_DIR="${2:-android-emulator-qc}"
 PKG="com.dantecut.app"
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
@@ -44,8 +44,40 @@ capture_screen() {
 dump_ui() {
   local remote="$1"
   local local_name="$2"
-  adb shell uiautomator dump "$remote" >/dev/null
-  adb pull "$remote" "$local_name" >/dev/null
+  local attempt
+  for attempt in 1 2 3 4 5; do
+    adb shell uiautomator dump "$remote" >/dev/null 2>&1 || true
+    if adb pull "$remote" "$local_name" >/dev/null 2>&1 && [[ -s "$local_name" ]]; then
+      return 0
+    fi
+    sleep 1
+  done
+  return 1
+}
+
+picker_visible() {
+  local xml="$1"
+  [[ -f "$xml" ]] && grep -qiE "DocumentsUI|com.android.documentsui|com.google.android.documentsui|File Manager|Buka dari|Open from|No items" "$xml"
+}
+
+dismiss_picker_until_editor() {
+  local attempt
+  for attempt in $(seq 1 8); do
+    dismiss_system_ui
+    dump_ui "/sdcard/after-home-tap.xml" "after-home-tap.xml" || true
+    if picker_visible "after-home-tap.xml"; then
+      echo "SAF picker detected; sending BACK so the editor can open (attempt ${attempt})"
+      adb shell input keyevent 4
+      sleep 2
+      continue
+    fi
+    if python3 "$ROOT_DIR/scripts/find-ui-tap.py" "after-home-tap.xml" "Ekspor" "Putar" "Teks" >/dev/null; then
+      echo "Editor UI ready after picker dismissal"
+      return 0
+    fi
+    sleep 2
+  done
+  return 1
 }
 
 dismiss_system_ui() {
@@ -53,7 +85,7 @@ dismiss_system_ui() {
 import subprocess, sys, tempfile, os
 finder = sys.argv[1]
 labels = [
-    "Allow", "ALLOW", "While using the app", "Izinkan", "Saat aplikasi digunakan",
+    "Wait", "Allow", "ALLOW", "While using the app", "Izinkan", "Saat aplikasi digunakan",
     "OK", "Got it", "Continue",
 ]
 for _ in range(4):
@@ -64,7 +96,7 @@ for _ in range(4):
         break
     tapped = False
     for label in labels:
-        result = subprocess.run(["python3", finder, local, label], capture_output=True, text=True)
+        result = subprocess.run(["python3", finder, "--exact", local, label], capture_output=True, text=True)
         if result.returncode == 0:
             x, y, *_ = result.stdout.strip().split()
             subprocess.run(["adb", "shell", "input", "tap", x, y], check=False)
@@ -107,8 +139,15 @@ adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 
 wait_for_home_ui() {
   local attempt
   for attempt in $(seq 1 30); do
+    dismiss_system_ui
     dump_ui "/sdcard/home.xml" "home.xml" || true
-    if python3 "$ROOT_DIR/scripts/find-ui-tap.py" "home.xml" "Dante Cut" "+ Proyek Baru" "Proyek Baru" "Mulai proyek kosong" >/dev/null; then
+    if picker_visible "home.xml"; then
+      echo "Media picker was open before the home check; sending BACK"
+      adb shell input keyevent 4
+      sleep 2
+      continue
+    fi
+    if python3 "$ROOT_DIR/scripts/find-ui-tap.py" "home.xml" "Dante Cut" "+ Video Baru" "+ Proyek Baru" "Proyek Baru" "Mulai proyek kosong" >/dev/null; then
       echo "Home UI ready after attempt ${attempt}"
       return 0
     fi
@@ -120,9 +159,22 @@ wait_for_home_ui() {
 
 adb logcat -c
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
-adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
+launched=0
+for attempt in 1 2 3 4 5; do
+  adb shell am start -W -n "${PKG}/.MainActivity" >/dev/null || true
+  sleep 3
+  if adb shell pidof "$PKG" | tr -d '\r' | grep -q '[0-9]'; then
+    launched=1
+    echo "Launched $PKG on attempt ${attempt}"
+    break
+  fi
+  echo "Launch attempt ${attempt} did not leave ${PKG} running; retrying"
+done
+if [[ "$launched" != "1" ]]; then
+  fail_with_artifacts "Could not launch ${PKG}"
+fi
 echo "Launched $PKG, waiting for boot..."
-sleep 12
+sleep 8
 dismiss_system_ui
 assert_alive "home"
 if ! wait_for_home_ui; then
@@ -132,41 +184,59 @@ fi
 capture_screen "android-home.png"
 dump_ui "/sdcard/home.xml" "home.xml"
 
-if ! tap_from_xml "home.xml" "Demo Pantai Senja" "+ Proyek Baru" "Proyek Baru" "Mulai proyek kosong"; then
-  fail_with_artifacts "Could not find Demo Pantai Senja, + Proyek Baru, or Mulai proyek kosong on the home screen"
+if ! tap_from_xml "home.xml" "Demo Pantai Senja" "+ Video Baru" "+ Proyek Baru" "Proyek Baru" "Mulai proyek kosong"; then
+  fail_with_artifacts "Could not find Demo Pantai Senja, + Video Baru, or Mulai proyek kosong on the home screen"
 fi
 
 sleep 3
-# + Proyek Baru opens the Storage Access Framework picker. Cancel it so the
+# + Video Baru opens the Storage Access Framework picker. Cancel it so the
 # newly created project still opens in the editor.
-if adb shell uiautomator dump /sdcard/after-home-tap.xml >/dev/null; then
-  adb pull /sdcard/after-home-tap.xml after-home-tap.xml >/dev/null || true
-  if grep -qiE "DocumentsUI|com.android.documentsui|File Manager|Buka dari|Open from" after-home-tap.xml 2>/dev/null; then
-    echo "SAF picker detected; sending BACK so the editor can open"
-    adb shell input keyevent 4
-  fi
+if ! dismiss_picker_until_editor; then
+  capture_screen "android-editor.png"
+  fail_with_artifacts "Editor did not open after dismissing the media picker"
 fi
 
-sleep 8
 dismiss_system_ui
 assert_alive "editor"
 capture_screen "android-editor.png"
 dump_ui "/sdcard/editor.xml" "editor.xml"
+if picker_visible "editor.xml"; then
+  fail_with_artifacts "Editor screenshot still shows the media picker"
+fi
 
 if tap_from_xml "editor.xml" "Putar" "Play" "Rasio" "Teks"; then
   sleep 3
   assert_alive "editor-action"
 else
-  echo "No Play/Rasio/Teks control found; capturing current editor state"
+  fail_with_artifacts "Could not find Putar, Play, Rasio, or Teks in the editor"
 fi
 capture_screen "android-editor-action.png"
 
 dump_logcat
 echo "----- crash/ANR scan -----"
-if grep -E "FATAL EXCEPTION|ANR in ${PKG}" logcat.txt; then
-  echo "Crash or ANR detected in logcat for ${PKG}" >&2
+if ! python3 - "$PKG" <<'PY'
+import sys
+pkg = sys.argv[1]
+lines = open("logcat.txt", errors="replace").read().splitlines()
+hits = []
+for index, line in enumerate(lines):
+    if f"ANR in {pkg}" in line:
+        hits.append(line)
+        continue
+    if "FATAL EXCEPTION" not in line:
+        continue
+    window = "\n".join(lines[index:index + 12])
+    if f"Process: {pkg}" in window:
+        hits.append(window)
+if hits:
+    print("Crash or ANR detected in logcat for", pkg)
+    print("\n\n".join(hits))
+    sys.exit(1)
+print("No FATAL EXCEPTION or ANR for", pkg)
+PY
+then
   echo "----- matching logcat context -----" >&2
-  grep -nE -A 40 "FATAL EXCEPTION|ANR in ${PKG}" logcat.txt >&2 || true
+  grep -nE -A 20 "FATAL EXCEPTION|ANR in ${PKG}" logcat.txt >&2 || true
   exit 1
 fi
 

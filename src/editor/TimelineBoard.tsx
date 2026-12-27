@@ -18,8 +18,8 @@ import { useAppState } from '../app/AppState';
 
 const TRACK_COLORS: Record<string, string> = {
   video: colors.clipVideo,
-  audio: colors.clipAudio,
-  text: colors.clipText,
+  audio: '#0F3D3A',
+  text: '#F59E0B',
   image: colors.clipImage,
   overlay: colors.clipOverlay,
 };
@@ -187,18 +187,18 @@ export function TimelineBoard({
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.panel }} {...pinchResponder.panHandlers}>
-      <View testID="timeline-snap-row" style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 6, gap: 8 }}>
-        <Text style={{ color: colors.muted, fontSize: 12 }}>{timeline.snapping ? 'Snap aktif' : 'Snap mati'}</Text>
+      <View testID="timeline-snap-row" style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 6, gap: 10 }}>
+        <Pressable onPress={onAddMedia} accessibilityLabel="Sampul" style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, backgroundColor: colors.panelAlt }}>
+          <Text style={{ color: colors.text, fontWeight: '800', fontSize: 12 }}>Sampul</Text>
+        </Pressable>
+        <Pressable onPress={() => onAddTrack('audio')} accessibilityLabel="Tambah trek audio">
+          <Text style={{ color: colors.text, fontWeight: '800' }}>♪</Text>
+        </Pressable>
+        <Pressable onPress={() => onAddTrack('text')} accessibilityLabel="Tambah trek teks">
+          <Text style={{ color: colors.text, fontWeight: '800' }}>T</Text>
+        </Pressable>
         <View style={{ flex: 1 }} />
-        <Pressable onPress={() => onAddTrack('audio')} style={chipStyle}>
-          <Text style={chipText}>+ Audio</Text>
-        </Pressable>
-        <Pressable onPress={() => onAddTrack('text')} style={chipStyle}>
-          <Text style={chipText}>+ Teks</Text>
-        </Pressable>
-        <Pressable onPress={() => onAddTrack('overlay')} style={chipStyle}>
-          <Text style={chipText}>+ Overlay</Text>
-        </Pressable>
+        <Text style={{ color: colors.muted, fontSize: 12 }}>{timeline.snapping ? 'Snap aktif' : 'Snap mati'}</Text>
       </View>
       <ScrollView horizontal scrollEnabled={!trimming} style={{ flex: 1 }} contentContainerStyle={{ minWidth: width }}>
         <View style={{ width }}>
@@ -222,11 +222,13 @@ export function TimelineBoard({
                   position: 'absolute',
                   left: marker.timeUs * pxPerUs,
                   top: 0,
-                  width: 2,
+                  width: marker.label === BEAT_MARKER_LABEL ? 10 : 2,
                   height: 18,
-                  backgroundColor: marker.label === BEAT_MARKER_LABEL ? colors.warning : colors.accent,
+                  backgroundColor: marker.label === BEAT_MARKER_LABEL ? 'transparent' : colors.accent,
                 }}
-              />
+              >
+                {marker.label === BEAT_MARKER_LABEL ? <Text style={{ color: '#F59E0B', fontSize: 11 }}>⚑</Text> : null}
+              </View>
             ))}
           </Pressable>
           {visibleTracks
@@ -332,6 +334,32 @@ export function TimelineBoard({
                         />
                       );
                     })}
+                  {track.kind === 'video'
+                    ? timeline.clips
+                        .filter((clip) => clip.track_id === track.id)
+                        .sort((a, b) => a.start_us - b.start_us)
+                        .slice(0, -1)
+                        .map((clip) => (
+                          <View
+                            key={`join-${clip.id}`}
+                            pointerEvents="none"
+                            style={{
+                              position: 'absolute',
+                              left: (clip.start_us + clip.duration_us) * pxPerUs - 9,
+                              top: 18,
+                              width: 18,
+                              height: 18,
+                              borderRadius: 3,
+                              backgroundColor: '#FFFFFF',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              zIndex: 4,
+                            }}
+                          >
+                            <Text style={{ color: '#111111', fontSize: 10, fontWeight: '900' }}>⋈</Text>
+                          </View>
+                        ))
+                    : null}
                   {track.kind === 'video' && track.sort_index === Math.min(...timeline.tracks.filter((item) => item.kind === 'video').map((item) => item.sort_index)) ? (
                     <Pressable
                       onPress={onAddMedia}
@@ -622,7 +650,7 @@ function TrimHandle({
         justifyContent: 'center',
       }}
     >
-      <View pointerEvents="none" style={{ width: 12, height: '100%', backgroundColor: colors.accent }} />
+      <View pointerEvents="none" style={{ width: 10, height: '100%', borderRadius: 4, backgroundColor: '#FFFFFF' }} />
     </View>
   );
 }
@@ -674,7 +702,7 @@ function Waveform({ peaks }: { peaks: number[] }) {
   return (
     <View style={{ position: 'absolute', left: 4, right: 4, top: 6, bottom: 14, flexDirection: 'row', alignItems: 'flex-end', gap: 1 }}>
       {bars.map((peak, index) => (
-        <View key={index} style={{ flex: 1, height: `${Math.max(8, Math.min(100, peak * 100))}%`, backgroundColor: 'rgba(255,255,255,0.75)' }} />
+        <View key={index} style={{ flex: 1, height: `${Math.max(8, Math.min(100, peak * 100))}%`, backgroundColor: '#14B8A6' }} />
       ))}
     </View>
   );

@@ -28,6 +28,12 @@ export class ExpoFileStore implements FileStore {
     webWriteText(filePath, contents);
   }
 
+  async writeBytes(filePath: string, bytes: Uint8Array): Promise<void> {
+    let binary = '';
+    for (const value of bytes) binary += String.fromCharCode(value);
+    webWriteText(filePath, `base64:${btoa(binary)}`);
+  }
+
   async readText(filePath: string): Promise<string> {
     return webReadText(filePath);
   }

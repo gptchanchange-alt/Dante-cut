@@ -8,18 +8,35 @@ import { detectAspectRatio, projectSizeForAspect } from '../export/aspect';
 import { exportProjectArchive } from '../portability/actions';
 import { persistTemplateProject } from '../templates/apply';
 import { OFFLINE_TEMPLATES, TEMPLATE_CATEGORIES, TemplateCategory, templateDurationUs } from '../templates/catalog';
-import { formatDate, formatDuration, formatResolutionBadge } from '../ui/format';
+import { formatDuration, formatResolutionBadge } from '../ui/format';
 import { AppIcon } from '../ui/icons';
+import { IconName } from '../ui/iconMap';
 import { Field } from '../ui/primitives';
 import { mediaDisplayUri } from '../ui/mediaUri';
 import { useSafeAreaPadding } from '../ui/safeArea';
 import { colors } from '../ui/theme';
+import { MediaLibraryScreen } from './MediaLibraryScreen';
+import { SettingsScreen } from './SettingsScreen';
+
+type HomeTab = 'edit' | 'template' | 'library' | 'settings';
+
+const QUICK_TOOLS: Array<{ id: string; label: string; icon: IconName }> = [
+  { id: 'autocut', label: 'AutoCut', icon: 'cut' },
+  { id: 'cutout', label: 'Hapus Latar', icon: 'scan' },
+  { id: 'subtitle', label: 'Subtitle', icon: 'chatbox' },
+  { id: 'lut', label: 'Filter & LUT', icon: 'color-filter' },
+  { id: 'stabilize', label: 'Stabilkan', icon: 'locate' },
+  { id: 'silence', label: 'Potong Hening', icon: 'volume-mute' },
+  { id: 'cover', label: 'Sampul', icon: 'image' },
+  { id: 'splitAudio', label: 'Pisah Audio', icon: 'musical-notes' },
+  { id: 'proxy', label: 'Proxy', icon: 'flash' },
+];
 
 export function HomeScreen() {
   const { session, projects, refreshProjects, openProject, setRoute, run } = useAppState();
+  const [tab, setTab] = useState<HomeTab>('edit');
   const [menuId, setMenuId] = useState<string | null>(null);
   const [rename, setRename] = useState('');
-  const [showTemplates, setShowTemplates] = useState(false);
   const [category, setCategory] = useState<TemplateCategory | 'Semua'>('Semua');
   const menuProject = projects.find((project) => project.id === menuId) ?? null;
   const templates = useMemo(
@@ -29,24 +46,24 @@ export function HomeScreen() {
   const { width } = useWindowDimensions();
   const desktop = width > 768;
   const safe = useSafeAreaPadding();
-  const templateColumns = width > 1100 ? 3 : desktop ? 2 : 1;
+  const recent = projects.slice(0, 12);
 
-  const createAndOpen = (withMedia: boolean) =>
+  const createAndOpen = (withMedia: boolean, pendingTool?: string) =>
     run(async () => {
       if (!session) return;
       const resolution = await session.settings.get('default_resolution', '1080p');
       const project = await session.projects.createProject({
-        name: 'Proyek Baru',
+        name: 'Video Baru',
         width: resolution === '720p' ? 1280 : 1920,
         height: resolution === '720p' ? 720 : 1080,
         fpsNum: 30,
       });
       await openProject(project.id);
       if (withMedia) {
-        const assets = await importAssetsFromSaf(session.media, 'visual', project.id);
+        const assets = await importAssetsFromSaf(session.media, pendingTool === 'splitAudio' ? 'audio' : 'visual', project.id);
         if (assets.length > 0) {
           const timeline = await session.projects.loadTimeline(project.id);
-          const next = appendAssetsToTimeline(timeline, assets, 'video');
+          const next = appendAssetsToTimeline(timeline, assets, pendingTool === 'splitAudio' ? 'audio' : 'video');
           await session.projects.saveTimeline(next);
           if (assets[0].thumbnail_path) {
             await session.projects.updateProjectSettings(project.id, { thumbnail_path: assets[0].thumbnail_path });
@@ -57,8 +74,19 @@ export function HomeScreen() {
           }
         }
       }
+      if (pendingTool) {
+        await session.settings.set(`pending_tool_${project.id}`, pendingTool);
+      }
       await refreshProjects();
       await openProject(project.id);
+      setRoute('editor');
+    });
+
+  const openExisting = (projectId: string, pendingTool?: string) =>
+    run(async () => {
+      if (!session) return;
+      if (pendingTool) await session.settings.set(`pending_tool_${projectId}`, pendingTool);
+      await openProject(projectId);
       setRoute('editor');
     });
 
@@ -94,156 +122,133 @@ export function HomeScreen() {
       setRoute('editor');
     });
 
+  const launchTool = (toolId: string) => {
+    const latest = projects[0];
+    if (toolId === 'cover' && latest) {
+      void openExisting(latest.id, toolId);
+      return;
+    }
+    void createAndOpen(toolId !== 'subtitle', toolId);
+  };
+
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: safe.top + 8, alignItems: desktop ? 'center' : 'stretch' }}>
-      <View style={{ flex: 1, width: '100%', maxWidth: desktop ? 1080 : undefined }}>
-      <View style={{ paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', marginBottom: 16 }}>
-        <AppIcon name="film" size={22} color={colors.accent} />
-        <Text style={{ color: colors.text, fontWeight: '800', fontSize: 22, marginLeft: 8, flex: 1 }}>Dante Cut</Text>
-        <Pressable onPress={() => setRoute('settings')} accessibilityLabel="Pengaturan">
-          <AppIcon name="settings" size={24} color={colors.text} />
-        </Pressable>
-      </View>
-      <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 32 + safe.bottom, gap: 14 }}>
-        <Pressable
-          onPress={() => void createAndOpen(true)}
-          style={{ backgroundColor: colors.accent, borderRadius: 16, paddingVertical: 18, alignItems: 'center' }}
-        >
-          <Text style={{ color: colors.accentText, fontWeight: '800', fontSize: 18 }}>+ Proyek Baru</Text>
-        </Pressable>
-        <Pressable onPress={() => void createAndOpen(false)} style={{ alignItems: 'center' }}>
-          <Text style={{ color: colors.muted, fontWeight: '700' }}>Mulai proyek kosong</Text>
-        </Pressable>
-
-        <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
-          <Pressable
-            onPress={() => setShowTemplates(false)}
-            style={{
-              borderRadius: 16,
-              paddingHorizontal: 14,
-              paddingVertical: 8,
-              backgroundColor: showTemplates ? colors.panel : colors.accent,
-            }}
-          >
-            <Text style={{ color: showTemplates ? colors.text : colors.accentText, fontWeight: '800' }}>Proyek</Text>
-          </Pressable>
-          <Pressable
-            onPress={() => setShowTemplates(true)}
-            style={{
-              borderRadius: 16,
-              paddingHorizontal: 14,
-              paddingVertical: 8,
-              backgroundColor: showTemplates ? colors.accent : colors.panel,
-            }}
-          >
-            <Text style={{ color: showTemplates ? colors.accentText : colors.text, fontWeight: '800' }}>Template</Text>
-          </Pressable>
-        </View>
-
-        {showTemplates ? (
-          <View style={{ gap: 12 }}>
-            <Text style={{ color: colors.text, fontWeight: '800', fontSize: 16 }}>Template Offline</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-              {(['Semua', ...TEMPLATE_CATEGORIES] as Array<TemplateCategory | 'Semua'>).map((item) => (
-                <Pressable
-                  key={item}
-                  onPress={() => setCategory(item)}
-                  style={{
-                    borderRadius: 14,
-                    paddingHorizontal: 12,
-                    paddingVertical: 6,
-                    backgroundColor: category === item ? colors.accent : colors.panel,
-                  }}
-                >
-                  <Text style={{ color: category === item ? colors.accentText : colors.text, fontWeight: '700', fontSize: 12 }}>{item}</Text>
-                </Pressable>
-              ))}
-            </ScrollView>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
-            {templates.map((template) => (
-              <View
-                key={template.id}
-                style={{
-                  backgroundColor: colors.panel,
-                  borderRadius: 16,
-                  overflow: 'hidden',
-                  width: templateColumns === 1 ? '100%' : templateColumns === 2 ? '48%' : '31.5%',
-                  flexGrow: templateColumns === 1 ? 0 : 1,
-                }}
-              >
-                <View style={{ height: 120, backgroundColor: template.accent, justifyContent: 'flex-end', padding: 12 }}>
-                  <View style={{ alignSelf: 'flex-start', backgroundColor: 'rgba(11,13,16,0.72)', borderRadius: 10, paddingHorizontal: 8, paddingVertical: 4 }}>
-                    <Text style={{ color: colors.text, fontWeight: '800', fontSize: 11 }}>{template.category}</Text>
-                  </View>
-                </View>
-                <View style={{ padding: 12, gap: 8 }}>
-                  <Text style={{ color: colors.text, fontWeight: '800', fontSize: 16 }}>{template.name}</Text>
-                  <Text style={{ color: colors.muted }}>
-                    {template.aspect} · {template.slots.length} klip · {formatDuration(templateDurationUs(template))}
-                  </Text>
-                  <Pressable
-                    onPress={() => void useTemplate(template.id)}
-                    style={{ backgroundColor: colors.accent, borderRadius: 12, paddingVertical: 10, alignItems: 'center' }}
-                  >
-                    <Text style={{ color: colors.accentText, fontWeight: '800' }}>Gunakan Template</Text>
-                  </Pressable>
-                </View>
-              </View>
-            ))}
-            </View>
-          </View>
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <View style={{ flex: 1, paddingTop: safe.top + 8 }}>
+        {tab === 'settings' ? (
+          <SettingsScreen embedded />
+        ) : tab === 'library' ? (
+          <MediaLibraryScreen />
         ) : (
-          <>
-            <Text style={{ color: colors.text, fontWeight: '800', fontSize: 16, marginTop: 8 }}>Proyek tersimpan</Text>
-            {projects.length === 0 ? (
-              <Text style={{ color: colors.muted }}>Belum ada proyek. Ketuk Proyek Baru untuk memilih video atau foto.</Text>
-            ) : null}
-            {projects.map((project) => (
-              <Pressable
-                key={project.id}
-                onPress={() =>
-                  void run(async () => {
-                    await openProject(project.id);
-                    setRoute('editor');
-                  })
-                }
-                style={{ flexDirection: 'row', gap: 12, backgroundColor: colors.panel, borderRadius: 14, padding: 10, alignItems: 'center' }}
-              >
-                <View style={{ width: 72, height: 72, borderRadius: 10, overflow: 'hidden', backgroundColor: colors.panelAlt }}>
-                  {project.thumbnail_path ? (
-                    <Image
-                      source={{
-                        uri: mediaDisplayUri(project.thumbnail_path),
-                      }}
-                      style={{ width: 72, height: 72 }}
-                    />
-                  ) : (
-                    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-                      <AppIcon name="film" size={22} color={colors.muted} />
+          <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24, gap: 16, alignItems: desktop ? 'center' : 'stretch' }}>
+            <View style={{ width: '100%', maxWidth: desktop ? 920 : undefined, gap: 16 }}>
+              {tab === 'edit' ? (
+                <>
+                  <View style={{ borderRadius: 22, padding: 18, backgroundColor: '#102026', borderWidth: 1, borderColor: '#1E3A40', gap: 10 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                      <AppIcon name="film" size={22} color={colors.accent} />
+                      <Text style={{ color: colors.text, fontWeight: '800', fontSize: 24, flex: 1 }}>Dante Cut</Text>
                     </View>
-                  )}
-                </View>
-                <View style={{ flex: 1, gap: 4 }}>
-                  <Text style={{ color: colors.text, fontWeight: '800', fontSize: 16 }}>{project.name}</Text>
-                  <Text style={{ color: colors.muted }}>
-                    {formatDuration(project.duration_us)} · {formatResolutionBadge(project.width, project.height, project.fps_num, project.fps_den)}
-                  </Text>
-                  <Text style={{ color: colors.muted, fontSize: 12 }}>{formatDate(project.updated_at)}</Text>
-                </View>
-                <Pressable
-                  onPress={() => {
-                    setMenuId(project.id);
-                    setRename(project.name);
-                  }}
-                  hitSlop={8}
-                >
-                  <Text style={{ color: colors.text, fontSize: 22, paddingHorizontal: 6 }}>⋮</Text>
-                </Pressable>
-              </Pressable>
-            ))}
-          </>
+                    <Text style={{ color: colors.muted, fontSize: 13 }}>Editor video offline. Semua proses tetap di perangkat.</Text>
+                    <View style={{ alignSelf: 'flex-start', backgroundColor: 'rgba(6,182,212,0.16)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 }}>
+                      <Text style={{ color: '#67E8F9', fontWeight: '800', fontSize: 12 }}>100% Offline • Tanpa Watermark</Text>
+                    </View>
+                  </View>
+
+                  <View style={{ flexDirection: 'row', gap: 12 }}>
+                    <Pressable
+                      onPress={() => void createAndOpen(true)}
+                      accessibilityLabel="+ Video Baru"
+                      style={{ flex: 1, minHeight: 92, borderRadius: 20, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', padding: 12 }}
+                    >
+                      <Text style={{ color: colors.accentText, fontWeight: '800', fontSize: 18 }}>+ Video Baru</Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => setTab('template')}
+                      accessibilityLabel="Template"
+                      style={{ flex: 1, minHeight: 92, borderRadius: 20, backgroundColor: colors.panel, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center', padding: 12 }}
+                    >
+                      <Text style={{ color: colors.text, fontWeight: '800', fontSize: 18 }}>Template</Text>
+                    </Pressable>
+                  </View>
+
+                  <View style={{ gap: 10 }}>
+                    <Text style={{ color: colors.text, fontWeight: '800', fontSize: 16 }}>Proyek Terbaru</Text>
+                    {recent.length === 0 ? (
+                      <Text style={{ color: colors.muted }}>Belum ada proyek. Ketuk Video Baru untuk mulai.</Text>
+                    ) : (
+                      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+                        {recent.map((project) => (
+                          <Pressable
+                            key={project.id}
+                            onPress={() => void openExisting(project.id)}
+                            onLongPress={() => {
+                              setMenuId(project.id);
+                              setRename(project.name);
+                            }}
+                            style={{ width: 168, backgroundColor: colors.panel, borderRadius: 16, overflow: 'hidden' }}
+                          >
+                            <View style={{ height: 88, backgroundColor: colors.panelAlt }}>
+                              {project.thumbnail_path ? (
+                                <Image source={{ uri: mediaDisplayUri(project.thumbnail_path) }} style={{ width: 168, height: 88 }} />
+                              ) : (
+                                <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+                                  <AppIcon name="film" size={22} color={colors.muted} />
+                                </View>
+                              )}
+                              <View style={{ position: 'absolute', left: 8, bottom: 8, backgroundColor: 'rgba(0,0,0,0.7)', borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2 }}>
+                                <Text style={{ color: '#fff', fontSize: 10, fontWeight: '800' }}>{formatDuration(project.duration_us)}</Text>
+                              </View>
+                            </View>
+                            <View style={{ padding: 10, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                              <View style={{ flex: 1 }}>
+                                <Text numberOfLines={1} style={{ color: colors.text, fontWeight: '800' }}>{project.name}</Text>
+                                <Text numberOfLines={1} style={{ color: colors.muted, fontSize: 11 }}>{formatResolutionBadge(project.width, project.height, project.fps_num, project.fps_den)}</Text>
+                              </View>
+                              <Text style={{ color: colors.muted, fontSize: 18 }}>›</Text>
+                            </View>
+                          </Pressable>
+                        ))}
+                      </ScrollView>
+                    )}
+                  </View>
+
+                  <View style={{ gap: 10 }}>
+                    <Text style={{ color: colors.text, fontWeight: '800', fontSize: 16 }}>Alat Cepat</Text>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+                      {QUICK_TOOLS.map((tool) => (
+                        <Pressable
+                          key={tool.id}
+                          onPress={() => launchTool(tool.id)}
+                          accessibilityLabel={tool.label}
+                          style={{ width: '31%', minHeight: 84, borderRadius: 16, backgroundColor: colors.panel, alignItems: 'center', justifyContent: 'center', gap: 8, padding: 8 }}
+                        >
+                          <AppIcon name={tool.icon} size={22} color={colors.accent} />
+                          <Text numberOfLines={1} style={{ color: colors.text, fontWeight: '700', fontSize: 12 }}>{tool.label}</Text>
+                        </Pressable>
+                      ))}
+                    </View>
+                  </View>
+                </>
+              ) : (
+                <TemplatePane category={category} setCategory={setCategory} templates={templates} onUse={useTemplate} />
+              )}
+            </View>
+          </ScrollView>
         )}
-      </ScrollView>
+      </View>
+
+      <View style={{ flexDirection: 'row', borderTopWidth: 1, borderTopColor: colors.line, backgroundColor: '#0C1014', paddingBottom: safe.bottom, paddingTop: 8 }}>
+        {([
+          ['edit', 'Edit', 'cut'],
+          ['template', 'Template', 'albums'],
+          ['library', 'Pustaka', 'images'],
+          ['settings', 'Pengaturan', 'settings'],
+        ] as Array<[HomeTab, string, IconName]>).map(([id, label, icon]) => (
+          <Pressable key={id} onPress={() => setTab(id)} accessibilityLabel={label} style={{ flex: 1, alignItems: 'center', gap: 4, paddingVertical: 4 }}>
+            <AppIcon name={icon} size={22} color={tab === id ? colors.accent : colors.muted} />
+            <Text style={{ color: tab === id ? colors.accent : colors.muted, fontSize: 11, fontWeight: '800' }}>{label}</Text>
+          </Pressable>
+        ))}
       </View>
 
       <Modal visible={Boolean(menuProject)} transparent animationType="fade" onRequestClose={() => setMenuId(null)}>
@@ -251,61 +256,69 @@ export function HomeScreen() {
           <Pressable style={{ backgroundColor: colors.panel, padding: 16, paddingBottom: 16 + safe.bottom, gap: 12, borderTopLeftRadius: 16, borderTopRightRadius: 16 }}>
             <Text style={{ color: colors.text, fontWeight: '800', fontSize: 16 }}>{menuProject?.name}</Text>
             <Field value={rename} onChangeText={setRename} placeholder="Nama proyek" />
-            <MenuAction
-              label="Ubah Nama"
-              onPress={() =>
-                void run(async () => {
-                  if (!session || !menuProject) return;
-                  await session.projects.renameProject(menuProject.id, rename || menuProject.name);
-                  await refreshProjects();
-                  setMenuId(null);
-                })
-              }
-            />
-            <MenuAction
-              label="Duplikat"
-              onPress={() =>
-                void run(async () => {
-                  if (!session || !menuProject) return;
-                  await session.projects.duplicateProject(menuProject.id);
-                  await refreshProjects();
-                  setMenuId(null);
-                })
-              }
-            />
-            <MenuAction
-              label="Ekspor Cadangan .dcpz"
-              onPress={() =>
-                void run(async () => {
-                  if (!session || !menuProject) return;
-                  await exportProjectArchive(session, menuProject.id, menuProject.name);
-                  setMenuId(null);
-                })
-              }
-            />
-            <MenuAction
-              label="Hapus"
-              danger
-              onPress={() =>
-                Alert.alert('Hapus proyek', `Hapus ${menuProject?.name}?`, [
-                  { text: 'Batal', style: 'cancel' },
-                  {
-                    text: 'Hapus',
-                    style: 'destructive',
-                    onPress: () =>
-                      void run(async () => {
-                        if (!session || !menuProject) return;
-                        await session.projects.deleteProject(menuProject.id);
-                        await refreshProjects();
-                        setMenuId(null);
-                      }),
-                  },
-                ])
-              }
-            />
+            <MenuAction label="Ubah Nama" onPress={() => void run(async () => {
+              if (!session || !menuProject) return;
+              await session.projects.renameProject(menuProject.id, rename || menuProject.name);
+              await refreshProjects();
+              setMenuId(null);
+            })} />
+            <MenuAction label="Duplikat" onPress={() => void run(async () => {
+              if (!session || !menuProject) return;
+              await session.projects.duplicateProject(menuProject.id);
+              await refreshProjects();
+              setMenuId(null);
+            })} />
+            <MenuAction label="Ekspor Cadangan .dcpz" onPress={() => void run(async () => {
+              if (!session || !menuProject) return;
+              await exportProjectArchive(session, menuProject.id, menuProject.name);
+              setMenuId(null);
+            })} />
+            <MenuAction label="Hapus" danger onPress={() => Alert.alert('Hapus proyek', `Hapus ${menuProject?.name}?`, [
+              { text: 'Batal', style: 'cancel' },
+              { text: 'Hapus', style: 'destructive', onPress: () => void run(async () => {
+                if (!session || !menuProject) return;
+                await session.projects.deleteProject(menuProject.id);
+                await refreshProjects();
+                setMenuId(null);
+              }) },
+            ])} />
           </Pressable>
         </Pressable>
       </Modal>
+    </View>
+  );
+}
+
+function TemplatePane({
+  category,
+  setCategory,
+  templates,
+  onUse,
+}: {
+  category: TemplateCategory | 'Semua';
+  setCategory: (value: TemplateCategory | 'Semua') => void;
+  templates: typeof OFFLINE_TEMPLATES;
+  onUse: (id: string) => void;
+}) {
+  return (
+    <View style={{ gap: 12 }}>
+      <Text style={{ color: colors.text, fontWeight: '800', fontSize: 20 }}>Template</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+        {(['Semua', ...TEMPLATE_CATEGORIES] as Array<TemplateCategory | 'Semua'>).map((item) => (
+          <Pressable key={item} onPress={() => setCategory(item)} style={{ borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: category === item ? colors.accent : colors.panel }}>
+            <Text style={{ color: category === item ? colors.accentText : colors.text, fontWeight: '700', fontSize: 12 }}>{item}</Text>
+          </Pressable>
+        ))}
+      </ScrollView>
+      {templates.map((template) => (
+        <View key={template.id} style={{ backgroundColor: colors.panel, borderRadius: 16, padding: 14, gap: 8 }}>
+          <Text style={{ color: colors.text, fontWeight: '800', fontSize: 16 }}>{template.name}</Text>
+          <Text style={{ color: colors.muted }}>{template.aspect} · {template.slots.length} klip · {formatDuration(templateDurationUs(template))}</Text>
+          <Pressable onPress={() => onUse(template.id)} style={{ backgroundColor: colors.accent, borderRadius: 12, paddingVertical: 10, alignItems: 'center' }}>
+            <Text style={{ color: colors.accentText, fontWeight: '800' }}>Gunakan Template</Text>
+          </Pressable>
+        </View>
+      ))}
     </View>
   );
 }
