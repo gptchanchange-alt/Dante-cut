@@ -153,9 +153,22 @@ wait_for_home_ui() {
 
 adb logcat -c
 adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
-adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
+launched=0
+for attempt in 1 2 3 4 5; do
+  adb shell am start -W -n "${PKG}/.MainActivity" >/dev/null || true
+  sleep 3
+  if adb shell pidof "$PKG" | tr -d '\r' | grep -q '[0-9]'; then
+    launched=1
+    echo "Launched $PKG on attempt ${attempt}"
+    break
+  fi
+  echo "Launch attempt ${attempt} did not leave ${PKG} running; retrying"
+done
+if [[ "$launched" != "1" ]]; then
+  fail_with_artifacts "Could not launch ${PKG}"
+fi
 echo "Launched $PKG, waiting for boot..."
-sleep 12
+sleep 8
 dismiss_system_ui
 assert_alive "home"
 if ! wait_for_home_ui; then
