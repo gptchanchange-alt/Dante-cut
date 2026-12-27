@@ -3,7 +3,7 @@
 # Usage: scripts/android-emulator-qc.sh <apk-path> [output-dir]
 set -euo pipefail
 
-APK_PATH="${1:-dist-apk/dante-cut-1.5.1-arm64-v8a.apk}"
+APK_PATH="${1:-dist-apk/dante-cut-1.5.1-x86_64.apk}"
 OUT_DIR="${2:-android-emulator-qc}"
 PKG="com.dantecut.app"
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
