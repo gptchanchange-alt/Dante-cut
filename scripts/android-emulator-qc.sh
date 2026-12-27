@@ -163,10 +163,29 @@ capture_screen "android-editor-action.png"
 
 dump_logcat
 echo "----- crash/ANR scan -----"
-if grep -E "FATAL EXCEPTION|ANR in ${PKG}" logcat.txt; then
-  echo "Crash or ANR detected in logcat for ${PKG}" >&2
+if ! python3 - "$PKG" <<'PY'
+import sys
+pkg = sys.argv[1]
+lines = open("logcat.txt", errors="replace").read().splitlines()
+hits = []
+for index, line in enumerate(lines):
+    if f"ANR in {pkg}" in line:
+        hits.append(line)
+        continue
+    if "FATAL EXCEPTION" not in line:
+        continue
+    window = "\n".join(lines[index:index + 12])
+    if f"Process: {pkg}" in window:
+        hits.append(window)
+if hits:
+    print("Crash or ANR detected in logcat for", pkg)
+    print("\n\n".join(hits))
+    sys.exit(1)
+print("No FATAL EXCEPTION or ANR for", pkg)
+PY
+then
   echo "----- matching logcat context -----" >&2
-  grep -nE -A 40 "FATAL EXCEPTION|ANR in ${PKG}" logcat.txt >&2 || true
+  grep -nE -A 20 "FATAL EXCEPTION|ANR in ${PKG}" logcat.txt >&2 || true
   exit 1
 fi
 

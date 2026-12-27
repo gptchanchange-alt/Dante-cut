@@ -57,14 +57,14 @@ export function EditorDock({
               key={item.id}
               onPress={() => onCategory(active ? null : item.id)}
               accessibilityLabel={item.label}
-              style={{ width: 72, minHeight: 62, alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 2 }}
+              style={{ width: 68, minHeight: 62, alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 1 }}
             >
               <AppIcon name={item.icon as IconName} size={20} color={active ? colors.accent : colors.text} />
               <Text
                 numberOfLines={2}
                 adjustsFontSizeToFit
                 minimumFontScale={0.8}
-                style={{ color: active ? colors.accent : colors.text, fontSize: 10, fontWeight: '800', width: 68, textAlign: 'center', lineHeight: 12 }}
+                style={{ color: active ? colors.accent : colors.text, fontSize: 10, fontWeight: '800', width: 66, textAlign: 'center', lineHeight: 12 }}
               >
                 {item.label}
               </Text>
